@@ -10,6 +10,12 @@ export default defineConfig({
     profiles: {
       default: {
         version: '0.8.27',
+        settings: {
+          optimizer: {
+            enabled: true,
+            runs: 200,
+          },
+        },
       },
       production: {
         version: '0.8.27',
@@ -32,6 +38,13 @@ export default defineConfig({
       chainType: 'l1',
       chainId: 31337,
       url: 'http://127.0.0.1:8545',
+    },
+    bscTestnet: {
+      type: 'http',
+      chainType: 'l1',
+      chainId: 97,
+      url: process.env.BSC_TESTNET_RPC_URL ?? 'https://bsc-testnet-dataseed.bnbchain.org',
+      accounts: [configVariable('BSC_TESTNET_PRIVATE_KEY')],
     },
     sepolia: {
       type: 'http',

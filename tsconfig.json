@@ -7,5 +7,7 @@
     "outDir": "dist",
     "types": ["node"],
     "verbatimModuleSyntax": true
-  }
+  },
+  "include": ["hardhat.config.ts", "tasks/**/*.ts", "test/**/*.ts"],
+  "exclude": ["app", "artifacts", "cache", "dist", "node_modules"]
 }

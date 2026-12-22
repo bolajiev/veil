@@ -1,26 +1,10 @@
 {
-  "name": "fhevm-hardhat-template",
-  "version": "0.0.0",
-  "description": "Hardhat v3 based template for developing FHEVM Solidity smart contracts",
+  "name": "veil",
+  "version": "1.0.0",
+  "description": "VEIL — sealed-bid confidential token launches on BNB Chain with Zama FHEVM",
   "private": true,
   "license": "BSD-3-Clause-Clear",
   "type": "module",
-  "homepage": "https://github.com/zama-ai/fhevm-hardhat-template",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/zama-ai/fhevm-hardhat-template.git"
-  },
-  "keywords": [
-    "fhevm",
-    "zama",
-    "eth",
-    "ethereum",
-    "dapps",
-    "wallet",
-    "web3",
-    "typescript",
-    "hardhat"
-  ],
   "engines": {
     "node": ">=22.23.4",
     "npm": ">=10"
@@ -31,17 +15,20 @@
   "scripts": {
     "build:ts": "tsc --project tsconfig.json --noEmit",
     "chain": "hardhat node --network hardhatMainnet",
-    "clean": "rimraf ./artifacts ./cache ./coverage ./dist ./ignition/deployments ./*.tsbuildinfo",
+    "clean": "rimraf ./artifacts ./cache ./coverage ./dist ./deployments ./*.tsbuildinfo",
     "compile": "hardhat build",
-    "deploy:localhost": "hardhat ignition deploy --network localhost ignition/modules/FHECounter.ts",
-    "deploy:sepolia": "hardhat ignition deploy --network sepolia ignition/modules/FHECounter.ts",
+    "deploy:registry:bsc": "hardhat --network bscTestnet veil deploy-registry",
+    "seed:demo:bsc": "hardhat --network bscTestnet veil seed-demo",
+    "settle:bsc": "hardhat --network bscTestnet veil close-settle",
+    "claim:demo:bsc": "hardhat --network bscTestnet veil claim-demo",
     "lint": "npm run lint:ts && npm run prettier:check",
     "lint:ts": "eslint .",
     "prettier:check": "prettier --check \"**/*.{js,json,md,ts,yml}\"",
     "prettier:write": "prettier --write \"**/*.{js,json,md,ts,yml}\"",
     "test": "hardhat test",
     "test:coverage": "hardhat test --coverage",
-    "verify:sepolia": "hardhat verify --network sepolia"
+    "app:dev": "npm --prefix app run dev",
+    "app:build": "npm --prefix app run build"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",
@@ -54,6 +41,7 @@
     "@nomicfoundation/hardhat-ignition": "^3.1.9",
     "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
     "@types/node": "^22.20.5",
+    "@zama-fhe/sdk": "^3.10.0",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.13.0",
@@ -62,7 +50,7 @@
     "rimraf": "^6.1.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.0",
-    "viem": "2.55.19"
+    "viem": "^2.58.15"
   },
   "overrides": {
     "ws@>=8.0.0 <8.23.0": "^8.23.0"

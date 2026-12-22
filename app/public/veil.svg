@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="g" cx="35%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#ee6a4c"/>
+      <stop offset="55%" stop-color="#d54524"/>
+      <stop offset="100%" stop-color="#a92c18"/>
+    </radialGradient>
+  </defs>
+  <g fill="url(#g)">
+    <circle cx="60" cy="60" r="44"/>
+    <circle cx="60" cy="19" r="9.5"/>
+    <circle cx="78.6" cy="24" r="9.5"/>
+    <circle cx="92.1" cy="37.4" r="9.5"/>
+    <circle cx="97" cy="56" r="9.5"/>
+    <circle cx="92.1" cy="74.6" r="9.5"/>
+    <circle cx="78.6" cy="88" r="9.5"/>
+    <circle cx="60" cy="93" r="9.5"/>
+    <circle cx="41.4" cy="88" r="9.5"/>
+    <circle cx="27.9" cy="74.6" r="9.5"/>
+    <circle cx="23" cy="56" r="9.5"/>
+    <circle cx="27.9" cy="37.4" r="9.5"/>
+    <circle cx="41.4" cy="24" r="9.5"/>
+  </g>
+  <circle cx="60" cy="60" r="34" fill="none" stroke="rgba(255,246,232,0.42)" stroke-width="1.5"/>
+  <circle cx="60" cy="60" r="29.5" fill="none" stroke="rgba(80,12,2,0.35)" stroke-width="1" stroke-dasharray="2 3"/>
+  <text x="60" y="74" text-anchor="middle" font-family="Georgia, serif" font-size="42" fill="#fbf2e2">V</text>
+</svg>

@@ -1,15 +1,112 @@
-# FHEVM Hardhat template
+# VEIL — sealed-bid token launches on BNB Chain
 
-Hardhat 3 template for building confidential smart contracts with [FHEVM](https://docs.zama.org/protocol). Uses Viem,
-`node:test`, Ignition, and [`@fhevm/hardhat-plugin-v3`](https://www.npmjs.com/package/@fhevm/hardhat-plugin-v3).
+**VEIL** is a confidential token launch protocol built with Zama FHEVM on BNB Smart Chain. Issuers publish a
+public price ladder and supply. Bidders submit **encrypted quantities** at public price tiers and escrow
+confidential cUSDC. When the window closes, only the **aggregate demand curve** and a single **uniform clearing
+price** are revealed. Individual bids, allocations, and refunds stay encrypted forever, readable only by their
+owner.
 
-Docs: [FHEVM Hardhat guide](https://docs.zama.org/protocol/solidity-guides/hardhat/overview).
+> Zama Developer Program — Season 6 / BNB Privacy Hackathon · target use case: _sealed-bid allocations for token
+> sales and launchpads_.
 
-## Requirements
+Live demo: _<filled in after BSC testnet deployment>_
 
-- Node.js 22.23.4 or later
+## Why confidentiality is structural
 
-## Install and test
+On a public chain, a token sale order book is a front-running map. Every bid leaks size, conviction, and the
+shape of the demand curve before the sale clears; whales get watched, small bidders get squeezed out of marginal
+tiers, and allocations turn into a negotiation with the crowd.
+
+VEIL moves the order book onto FHE ciphertexts:
+
+| Item                                    | Visibility                                          |
+| --------------------------------------- | --------------------------------------------------- |
+| Price ladder, supply, open/close window | Public                                              |
+| Bid quantity                            | Encrypted (`euint64`), readable by the bidder       |
+| Bid escrow (cUSDC)                      | Encrypted, pulled with `confidentialTransferFrom`   |
+| Per-tier demand while bidding is open   | Encrypted, readable only by the contract            |
+| Per-tier demand after close             | Publicly decrypted in one aggregate KMS proof       |
+| Clearing price and pro-rata remainder   | Public (computed on-chain from revealed aggregates) |
+| Allocation and refund per bid           | Encrypted, readable by the bidder after claim       |
+| Issuer proceeds                         | Encrypted, readable by the issuer                   |
+
+The contract never decrypts an individual bid — not during bidding, not during clearing, not during claiming.
+Bids run through FHE operations (`select`, `add`, `mul`, `div`) from submission to settlement.
+
+## How a launch clears
+
+A launch has `uint64 supply` (6-decimal sale-token units) and an increasing list of `uint64 tickPrices` (USD per
+token, 6 decimals). Each price tier `k` has an encrypted demand bucket `_demand[k]`.
+
+1. **Open** — `bid(tick, externalEuint64 qty, bytes inputProof)`:
+   - `qty` is decrypted only inside FHE. Quantities larger than `supply` are zeroed with an encrypted `select`, so
+     no bidder can reveal a range or break arithmetic by bidding `2^64 - 1`.
+   - Escrow cost `qty * tickPrice / 1e6` is bounded to fit in `uint64` by a constructor check
+     (`supply * maxPrice / 1e6 <= uint64 max`).
+   - `quote.confidentialTransferFrom(msg.sender, launch, cost)` returns an encrypted success flag. If the pull
+     fails (no balance / no operator approval), the bid is recorded with encrypted quantity and escrow `0`,
+     indistinguishable on-chain from a valid bid.
+   - The encrypted quantity is added to `_demand[tick]`.
+2. **Close** — after `endTime`, anyone calls `close()`, marking every aggregate demand handle publicly decryptable.
+3. **Settle** — anyone fetches the decrypted aggregate vector from the Zama KMS (with proof) and calls
+   `settle(abiEncodedCleartexts, decryptionProof)`. The contract verifies the single aggregate proof with
+   `FHE.checkSignatures`, then walks tiers from the highest price down. The first tier whose cumulative demand
+   reaches supply is the clearing tick `t*`:
+
+   - `clearingPrice = tickPrices[t*]`
+   - `remainingAtClearing = supply - demandAbove(t*)`
+   - `demandAtClearing = demand[t*]`
+
+   If total demand is below supply, the sale ends **unsold** (`clearingTick = tickCount`, `clearingPrice = 0`) and
+   every bid is refunded in full.
+
+4. **Claim** — each bidder calls `claim(bidId)` once:
+   - Bids above `t*` receive their full encrypted quantity.
+   - Bids at `t*` receive `floor(qty * remainingAtClearing / demandAtClearing)` via homomorphic `euint128`
+     multiplication and division — pro-rata without revealing anyone's size.
+   - Bids below `t*` receive allocation `0`.
+   - The encrypted charge (`alloc * clearingPrice / 1e6`) moves to the issuer in cUSDC; the encrypted remainder
+     is refunded to the bidder. Allocation and refund handles are ACL-allowed to the bidder only.
+   - All quote and sale-token transfers are confidential (`VeilToken` / `cUSDCMock`).
+5. **Withdraw unsold** — once every bid has claimed, the issuer withdraws the remaining encrypted supply plus
+   integer-rounding dust from the sale token.
+
+## Architecture
+
+```
+contracts/
+  VeilLaunch.sol              sealed-bid auction + encrypted settlement and claims
+  VeilToken.sol               fixed-supply ERC-7984-style confidential sale token (6 decimals)
+  VeilRegistry.sol            ownerless index of launches; issuers register their own deployments
+  interfaces/IConfidentialERC20.sol
+  mocks/MockConfidentialUSDC.sol   test-only faucet token (tests / local dev)
+```
+
+- `VeilRegistry` is immutable and ownerless. Issuers deploy their own `VeilLaunch` (which in turn deploys its
+  `VeilToken`), then call `register(launch)`. The registry checks that the launch's quote token matches the
+  registry's quote and that the caller is the launch issuer.
+- On BSC testnet the quote asset is Zama's official `cUSDCMock`
+  (`0xbD875FBC6048461f703691793049Da082CeF9e78`), wrapped from the public `USDCMock` faucet token
+  (`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`).
+- The frontend's create flow deploys `VeilLaunch` directly from the browser using the committed ABI + bytecode,
+  then registers it in the registry.
+
+### Frontend (`app/`)
+
+Vite + React 19 + TypeScript + wagmi/viem with `@zama-fhe/react-sdk` and `@zama-fhe/sdk`.
+
+- **Launch ledger** — reads launches from `VeilRegistry`; can also open any launch via `?launch=0x…`.
+- **Bid desk** — wrap test USDCMock → cUSDC, grant `VeilLaunch` operator approval, encrypt a bid quantity in the
+  browser, submit it; shows encrypted position countdowns.
+- **Reveal & settle** — fetches the public decryption proof from the Zama relayer after close and calls `settle`.
+- **Claims** — bidder claims allocation + refund; issuer withdraws unsold tokens after all claims.
+- **Create launch** — issuer sets token identity, supply, window, and 1–16 price tiers, deploys and registers.
+- **Private view** — user decryption via an EIP-712 permit to read the bidder's own quantities, escrows,
+  allocations, refunds, and balances.
+
+## Run locally
+
+Requirements: Node.js 22.23.4+, npm 10+.
 
 ```bash
 npm install
@@ -17,69 +114,113 @@ npm run compile
 npm test
 ```
 
-## Local node
-
-Start the node:
-
-```bash
-npm run chain
-```
-
-In a second terminal, deploy `FHECounter`:
+`npm test` runs the FHEVM test suite in `test/Veil.ts` (7 end-to-end tests covering uniform clearing, failed
+auction refunds, over-supply and insufficient-balance bid dropping, pro-rata marginal allocation, pre-close
+decryption denial and bid privacy, and registry registration).
 
 ```bash
-npm run deploy:localhost
+cd app
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # type-check + production bundle in app/dist
 ```
 
-## Tasks
+## Deploy to BNB Smart Chain testnet
 
-Replace `<ADDRESS>` with the address printed by `deploy:localhost` (`FHECounterModule#FHECounter - 0x…`).
+The Hardhat config already includes `bscTestnet` (chain id 97). Put the deployer key in the Hardhat keystore or
+environment:
 
 ```bash
-npx hardhat --network localhost counter increment <ADDRESS> 2
-npx hardhat --network localhost counter decrement <ADDRESS> 1
-npx hardhat --network localhost counter decrypt-count <ADDRESS>
-npx hardhat --network localhost accounts
+npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY
+# or: export BSC_TESTNET_PRIVATE_KEY=0x...
 ```
 
-## Deploy to a public network
-
-`FHECounter` inherits `ZamaMultiChainConfig`, so it can be deployed to any
-[supported FHEVM network](https://docs.zama.org/protocol/solidity-guides/confidential-smart-contracts/configure) without
-changing the contract.
-
-Sepolia is pre-configured in `hardhat.config.ts`. Store your credentials in the Hardhat keystore:
+Deploy the registry (uses official cUSDCMock on chain 97; override with `VEIL_QUOTE` if needed):
 
 ```bash
-npx hardhat keystore set SEPOLIA_RPC_URL
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-npx hardhat keystore set ETHERSCAN_API_KEY
+npx hardhat --network bscTestnet veil deploy-registry
 ```
 
-Deploy and verify:
+The task prints JSON with `registry`, `quote`, `deployer`, and the transaction hash. Put the registry address in
+`app/src/deployments.ts` (`DEPLOYED_REGISTRY`) or pass it at build time:
 
 ```bash
-npm run deploy:sepolia
-npm run verify:sepolia -- <ADDRESS>
+cd app
+VITE_REGISTRY_ADDRESS=0x... npm run build
 ```
 
-To deploy to another supported network, add a network entry to `hardhat.config.ts` and run
-`npx hardhat ignition deploy --network <NETWORK> ignition/modules/FHECounter.ts`.
+You can also point a build at any registry at runtime with `?registry=0x…`.
 
-> The plugin's encryption and decryption work on development networks only: in-process Hardhat, `hardhat node`, and
-> anvil.
+### Seed a demo launch (and run the full lifecycle from the CLI)
 
-## Scripts
+The `veil` tasks in `tasks/` use `@zama-fhe/sdk`'s `node()` relayer transport for encryption and public
+decryption on real networks (the Hardhat plugin's FHE helpers are for dev networks only). Demo state is stored under
+`deployments/` (gitignored, because seeded demo bidder keys live there).
 
-| Script                  | Description                        |
-| ----------------------- | ---------------------------------- |
-| `npm run compile`       | Compile contracts                  |
-| `npm test`              | Run tests                          |
-| `npm run test:coverage` | Run tests with coverage            |
-| `npm run lint`          | Run ESLint and Prettier checks     |
-| `npm run build:ts`      | Type-check TypeScript              |
-| `npm run clean`         | Remove build and deployment output |
+1. Deploy a launch and place encrypted bids from freshly generated, funded demo bidder wallets:
+
+   ```bash
+   npx hardhat --network bscTestnet veil seed-demo
+   ```
+
+   Defaults: 1,000,000 supply token `VEIL`, tiers `$0.05 / $0.10 / $0.20 / $0.30`, 7-day window, six bids across
+   the ladder (`0:200000,1:380000,1:220000,2:250000,2:150000,3:120000`). With those defaults the sale clears at
+   `$0.10` with the marginal tier 80% filled (`remainingAtClearing = 480,000`, `demandAtClearing = 600,000`).
+   Each bidder mints test `USDCMock`, approves and wraps it into official `cUSDCMock`, sets the launch as operator,
+   and submits an encrypted quantity. The task prints the launch URL and writes `deployments/97.demo.json`.
+
+   Environment overrides: `VEIL_REGISTRY`, `VEIL_NAME`, `VEIL_SYMBOL`, `VEIL_SUPPLY`, `VEIL_TICKS` (comma-separated
+   USD prices), `VEIL_DURATION_SECONDS`, `VEIL_DEMO_BIDS` (comma-separated `tick:qty` pairs),
+   `VEIL_BIDDER_FUNDING_TBNB` (default `0.002` per bidder).
+
+2. After `endTime`, close the sale, fetch the public decryption proof for all aggregate demand handles, and settle:
+
+   ```bash
+   npx hardhat --network bscTestnet veil close-settle
+   # or target a specific launch: VEIL_LAUNCH=0x... npx hardhat --network bscTestnet veil close-settle
+   ```
+
+3. Claim every seeded bid confidentially (using the saved demo bidder keys) and withdraw unsold tokens once all
+   bids have claimed:
+
+   ```bash
+   npx hardhat --network bscTestnet veil claim-demo
+   ```
+
+For a short "completed" demo launch, set e.g. `VEIL_DURATION_SECONDS=600` and `VEIL_NAME="Veil Pilot"` before
+step 1, then run steps 2–3 after the ten-minute window ends. For a long-running live launch, use a window that ends
+near the submission deadline; anyone can call `close()` and `settle()` after it ends.
+
+## Privacy and trust notes
+
+- **FHEVM decryption model** — aggregate demand handles are made publicly decryptable at `close()`. The KMS
+  returns clear values plus a single signature; `settle` verifies it with `FHE.checkSignatures` over the exact
+  handle list. Individual bid handles are never marked publicly decryptable.
+- **Encrypted failure is silent** — an over-balance or unapproved bid is stored with encrypted qty/escrow `0`
+  rather than reverting, so observers cannot distinguish invalid bids from valid ones by transaction outcome.
+  (Operator approval itself is a public precondition: `setOperator` must be called before `bid`.)
+- **Bid privacy from the issuer/operator** — the contract is the only ACL principal for `_demand`, and only the
+  bidder is allowed to decrypt their own bid fields (plus contract internals for computation). The deployer of
+  the demo launch necessarily knows the demo bid values it seeded; real launches have no such party.
+- **Bounds** — quantities, supply, prices, and accumulated demand are `uint64`; the constructor enforces
+  `supply * maxPrice / 1e6 <= uint64 max`, and bids larger than `supply` are dropped homomorphically. Total
+  demand per tier is assumed to stay below `2^64`.
+- **No anti-sybil / minimum bid** — any address can place an encrypted bid; a launch may add a minimum tier price
+  to make spam uneconomic. Spam bids only consume the bidder's own gas and never affect clearing unless funded.
+- **Integer rounding** — pro-rata allocation floors at the base unit; the issuer withdraws any dust with the
+  unsold supply after all claims.
+- **Mock quote asset** — BSC testnet cUSDCMock has a public hypothetical mint; it has no value.
+
+## Repository layout
+
+```
+contracts/          Solidity sources
+test/               FHEVM node:test suite
+tasks/              Hardhat tasks (`veil deploy-registry`, ...)
+app/                React frontend
+hardhat.config.ts   Hardhat v3 + FHEVM plugin + BSC testnet network
+```
 
 ## License
 
-[BSD-3-Clause-Clear](LICENSE)
+Contracts and app source are provided under [BSD-3-Clause-Clear](LICENSE) and the repository's existing terms.
