@@ -23,14 +23,13 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
   if (!issuerWallet) throw new Error('No deployer account configured for this network.');
 
   const launchRaw = process.env.VEIL_LAUNCH;
-  const demo = launchRaw ? null : await loadDemoRecord(chainId).catch(() => null);
   let launch: Address;
   if (launchRaw) {
     launch = getAddress(launchRaw);
-  } else if (demo) {
-    launch = demo.launch;
   } else {
-    throw new Error('Set VEIL_LAUNCH=0x... or run "veil seed-demo" first.');
+    const demo = await loadDemoRecord(chainId).catch(() => null);
+    if (!demo) throw new Error('Set VEIL_LAUNCH=0x... or run "veil seed-demo" first.');
+    launch = demo.launch;
   }
 
   const closed = await publicClient.readContract({ address: launch, abi: launchAbi, functionName: 'closed' });

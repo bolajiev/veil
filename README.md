@@ -185,7 +185,12 @@ decryption on real networks (the Hardhat plugin's FHE helpers are for dev networ
 
    ```bash
    npx hardhat --network bscTestnet veil claim-demo
+   # or target a specific launch: VEIL_LAUNCH=0x... npx hardhat --network bscTestnet veil claim-demo
    ```
+
+Demo records are written to `deployments/97.demo.json` (latest launch) and `deployments/97.<launch>.demo.json`
+(per launch), so multiple launches with their own demo bidder keys can be tracked side by side. Pass
+`VEIL_LAUNCH=0x...` to `veil close-settle` or `veil claim-demo` to select a specific launch.
 
 For a short "completed" demo launch, set e.g. `VEIL_DURATION_SECONDS=600` and `VEIL_NAME="Veil Pilot"` before
 step 1, then run steps 2–3 after the ten-minute window ends. For a long-running live launch, use a window that ends

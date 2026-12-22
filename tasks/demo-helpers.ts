@@ -83,8 +83,9 @@ export function registryRecordPath(chainId: number): string {
   return path.join(deploymentsDir(), `${String(chainId)}.json`);
 }
 
-export function demoRecordPath(chainId: number): string {
-  return path.join(deploymentsDir(), `${String(chainId)}.demo.json`);
+export function demoRecordPath(chainId: number, launch?: Address): string {
+  const suffix = launch ? `.${launch.toLowerCase()}` : '';
+  return path.join(deploymentsDir(), `${String(chainId)}${suffix}.demo.json`);
 }
 
 export async function readJsonFile<T>(filePath: string): Promise<T | null> {
@@ -105,10 +106,24 @@ export async function saveRegistryRecord(record: RegistryRecord): Promise<void> 
   await writeJsonFile(registryRecordPath(record.chainId), record);
 }
 
-export async function loadDemoRecord(chainId: number): Promise<DemoRecord> {
+export async function saveDemoRecord(record: DemoRecord): Promise<void> {
+  const payload = `${JSON.stringify(record, null, 2)}\n`;
+  await mkdir(deploymentsDir(), { recursive: true });
+  await writeFile(demoRecordPath(record.chainId), payload, { mode: 0o600 });
+  await writeFile(demoRecordPath(record.chainId, record.launch), payload, { mode: 0o600 });
+}
+
+export async function loadDemoRecord(chainId: number, launch?: Address): Promise<DemoRecord> {
+  if (launch) {
+    const perLaunch = await readJsonFile<DemoRecord>(demoRecordPath(chainId, launch));
+    if (perLaunch) return perLaunch;
+  }
   const record = await readJsonFile<DemoRecord>(demoRecordPath(chainId));
   if (!record) {
     throw new Error(`No demo record at ${demoRecordPath(chainId)}. Run "veil seed-demo" first.`);
+  }
+  if (launch && record.launch.toLowerCase() !== launch.toLowerCase()) {
+    throw new Error(`No saved bidders for ${launch}; the active demo record is for ${record.launch}.`);
   }
   return record;
 }

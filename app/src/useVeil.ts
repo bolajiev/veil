@@ -930,7 +930,7 @@ export function useVeil(selectedLaunch: Address | null) {
         abi: veilLaunchAbi,
         functionName: "withdrawUnsold",
         chainId: BSC_TESTNET_CHAIN_ID,
-        gas: 600_000n,
+        gas: 1_200_000n,
       });
       await waitForTransactionReceipt(wagmiConfig, { hash });
       notify("Unsold tokens withdrawn to the issuer.");

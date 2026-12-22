@@ -17,7 +17,7 @@ import {
   parseTokenAmount,
   readJsonFile,
   registryRecordPath,
-  writeJsonFile,
+  saveDemoRecord,
   type DemoBidder,
   type DemoRecord,
   type RegistryRecord,
@@ -165,7 +165,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
     deployTx,
     bidders: [],
   };
-  await writeJsonFile(demoRecordPath(chainId), record, 0o600);
+  await saveDemoRecord(record);
 
   console.log(`Seeding ${String(bidSpecs.length)} encrypted bids (first encryption fetches FHE keys/CRS)...`);
   const sdk = createZamaNodeSdk(publicClient);
@@ -272,7 +272,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
         bidTx: bidHash,
       };
       record.bidders.push(entry);
-      await writeJsonFile(demoRecordPath(chainId), record, 0o600);
+      await saveDemoRecord(record);
     }
   } finally {
     sdk.terminate();

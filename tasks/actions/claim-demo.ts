@@ -1,4 +1,4 @@
-import { parseEther, type Address } from 'viem';
+import { getAddress, parseEther, type Address } from 'viem';
 import type { NewTaskActionFunction } from 'hardhat/types/tasks';
 
 import { launchAbi } from '../abis.js';
@@ -14,8 +14,10 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
 
   const issuerWallet = (await connection.viem.getWalletClients()).at(0);
   if (!issuerWallet) throw new Error('No deployer account configured for this network.');
-  const record = await loadDemoRecord(chainId);
-  const launch: Address = record.launch;
+  const launchRaw = process.env.VEIL_LAUNCH;
+  const launchArg = launchRaw ? getAddress(launchRaw) : undefined;
+  const record = await loadDemoRecord(chainId, launchArg);
+  const launch: Address = launchArg ?? record.launch;
 
   const settled = await publicClient.readContract({ address: launch, abi: launchAbi, functionName: 'settled' });
   if (!settled) {
@@ -92,7 +94,7 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
       abi: launchAbi,
       functionName: 'withdrawUnsold',
       account: issuerWallet.account,
-      gas: 800_000n,
+      gas: 1_200_000n,
     });
     const receipt = await publicClient.waitForTransactionReceipt({ hash: withdrawHash });
     if (receipt.status !== 'success') throw new Error(`withdrawUnsold() reverted: ${withdrawHash}`);
