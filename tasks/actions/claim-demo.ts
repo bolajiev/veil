@@ -14,7 +14,6 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
 
   const issuerWallet = (await connection.viem.getWalletClients()).at(0);
   if (!issuerWallet) throw new Error('No deployer account configured for this network.');
-  const issuer = issuerWallet.account.address;
   const record = await loadDemoRecord(chainId);
   const launch: Address = record.launch;
 
@@ -50,7 +49,11 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
       const balance = await publicClient.getBalance({ address: bidder });
       if (balance < topUp) {
         console.log(`Topping up ${bidder} with 0.001 tBNB for claim gas...`);
-        const fundHash = await issuerWallet.sendTransaction({ to: bidder, value: topUp, account: issuer });
+        const fundHash = await issuerWallet.sendTransaction({
+          to: bidder,
+          value: topUp,
+          account: issuerWallet.account,
+        });
         await publicClient.waitForTransactionReceipt({ hash: fundHash });
       }
 
@@ -88,7 +91,7 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
       address: launch,
       abi: launchAbi,
       functionName: 'withdrawUnsold',
-      account: issuer,
+      account: issuerWallet.account,
       gas: 800_000n,
     });
     const receipt = await publicClient.waitForTransactionReceipt({ hash: withdrawHash });

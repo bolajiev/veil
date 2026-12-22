@@ -21,7 +21,6 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
 
   const issuerWallet = (await connection.viem.getWalletClients()).at(0);
   if (!issuerWallet) throw new Error('No deployer account configured for this network.');
-  const issuer = issuerWallet.account.address;
 
   const launchRaw = process.env.VEIL_LAUNCH;
   const demo = launchRaw ? null : await loadDemoRecord(chainId).catch(() => null);
@@ -53,7 +52,7 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
         address: launch,
         abi: launchAbi,
         functionName: 'close',
-        account: issuer,
+        account: issuerWallet.account,
         gas: 1_000_000n,
       });
       const closeReceipt = await publicClient.waitForTransactionReceipt({ hash: closeHash });
@@ -84,7 +83,7 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
         abi: launchAbi,
         functionName: 'settle',
         args: [result.abiEncodedClearValues, result.decryptionProof],
-        account: issuer,
+        account: issuerWallet.account,
         gas: 2_000_000n,
       });
       const settleReceipt = await publicClient.waitForTransactionReceipt({ hash: settleHash });

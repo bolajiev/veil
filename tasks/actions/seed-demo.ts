@@ -142,7 +142,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
     abi: registryAbi,
     functionName: 'register',
     args: [launch],
-    account: issuer,
+    account: issuerWallet.account,
     gas: 1_000_000n,
   });
   const registerReceipt = await publicClient.waitForTransactionReceipt({ hash: registerHash });
@@ -191,7 +191,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
       const fundHash = await issuerWallet.sendTransaction({
         to: bidder,
         value: fundingPerBidder,
-        account: issuer,
+        account: issuerWallet.account,
       });
       const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundHash });
       if (fundReceipt.status !== 'success') throw new Error(`Funding tx reverted: ${fundHash}`);
