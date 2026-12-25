@@ -10,7 +10,7 @@ Everything needed to submit VEIL to the Zama Developer Program Season 6 (BNB Pri
 | Live app                                      | https://veil-bnb.vercel.app                                                                                                          |
 | GitHub                                        | https://github.com/bolajiev/veil                                                                                                     |
 | VeilRegistry (BSC testnet 97)                 | `0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5`                                                                                         |
-| Veil Anchor (completed demo launch)           | `0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99` · [app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) |
+| Veil Anchor (closed demo launch)              | `0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99` · [app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) |
 | Veil Genesis (live demo launch)               | `0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0` · [app](https://veil-bnb.vercel.app/?launch=0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0) |
 | Demo video (≤ 3 min, real person, real voice) | _add YouTube/Loom URL_                                                                                                               |
 | X thread / article                            | _add URL_                                                                                                                            |
@@ -186,4 +186,7 @@ viem, `@zama-fhe/sdk` 3.10, `@zama-fhe/react-sdk` 3.10, React 19, Vite, TypeScri
   - Veil Anchor sealed bids 0–5: `0x8fbee900…`, `0x29b17649…`, `0x4b569144…`, `0xf75563ac…`,
     `0x536c0629…`, `0x44e1ec44…`
   - Veil Anchor close: `0x3fa89b2e27de1385abc84c584bc7bcedf38809e90b0bbd3cbcbd613c9a54b583`
-  - Veil Anchor settle / claims / unsold withdrawal: _add after relayer recovery_
+  - Veil Anchor settle / claims / unsold withdrawal: queued behind the Zama BNB testnet decryption incident
+    (status.zama.org, 24–25 Dec 2026). A local watcher (`tmp/finish-anchor.mjs`) polls the relayer and will
+    write the settle/claim/withdraw hashes to `tmp/finish-anchor-result.json`; alternatively click **Reveal demand &
+    settle** on the launch page once decryption is healthy.

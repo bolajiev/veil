@@ -15,7 +15,8 @@ Live demo: **https://veil-bnb.vercel.app**
 - **Veil Genesis** — live sealed-bid launch, 7 encrypted bids, closes 15 Jan 2027 22:00 UTC:
   [`0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0`](https://testnet.bscscan.com/address/0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0) ·
   [open in app](https://veil-bnb.vercel.app/?launch=0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0)
-- **Veil Anchor** — completed demo launch (six sealed bids, clears at $0.10 with 80% marginal fill):
+- **Veil Anchor** — closed demo launch with six sealed bids (clears at $0.10 with 80% marginal fill; public
+  decrypt/settle is queued behind the Zama BNB testnet decryption incident of 24–25 Dec 2026):
   [`0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99`](https://testnet.bscscan.com/address/0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) ·
   [open in app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99)
 - GitHub: **https://github.com/bolajiev/veil**
