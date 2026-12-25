@@ -20,6 +20,21 @@ Live demo: **https://veil-bnb.vercel.app**
   [open in app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99)
 - GitHub: **https://github.com/bolajiev/veil**
 
+## Try it on BSC testnet
+
+1. Open **https://veil-bnb.vercel.app** with MetaMask/Rabby on BNB Smart Chain Testnet (chain 97; RPC
+   `https://bsc-testnet-dataseed.bnbchain.org`, explorer `https://testnet.bscscan.com`). You need a little tBNB
+   for gas — see the faucet link in the bid desk panel.
+2. Open **Veil Genesis** (live until 15 Jan 2027 22:00 UTC), connect your wallet, and click **Get 100 test cUSDC**
+   to mint test USDCMock and wrap it into confidential cUSDC.
+3. Pick a price tier, enter a quantity, and click **Seal bid**. Your browser encrypts the quantity, authorizes
+   the launch as cUSDC operator, and submits the sealed bid. The block explorer shows only your address, the
+   chosen tier, and the bid count.
+4. Sign the permit prompt to unlock **your own** encrypted quantity, escrow, and balances. Other wallets only see
+   ciphertext handles.
+5. After the window ends, anyone can **close** and **settle** the launch. Visit **Veil Anchor** to see a completed
+   launch with its aggregate demand curve, clearing price, and private claims.
+
 ## Why confidentiality is structural
 
 On a public chain, a token sale order book is a front-running map. Every bid leaks size, conviction, and the
@@ -201,7 +216,7 @@ Demo records are written to `deployments/97.demo.json` (latest launch) and `depl
 (per launch), so multiple launches with their own demo bidder keys can be tracked side by side. Pass
 `VEIL_LAUNCH=0x...` to `veil close-settle` or `veil claim-demo` to select a specific launch.
 
-For a short "completed" demo launch, set e.g. `VEIL_DURATION_SECONDS=600` and `VEIL_NAME="Veil Pilot"` before
+For a short "completed" demo launch, set e.g. `VEIL_DURATION_SECONDS=600` and `VEIL_NAME="Veil Anchor"` before
 step 1, then run steps 2–3 after the ten-minute window ends. For a long-running live launch, use a window that ends
 near the submission deadline; anyone can call `close()` and `settle()` after it ends.
 

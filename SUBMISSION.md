@@ -45,7 +45,7 @@ Official quote asset: Zama `cUSDCMock` on BSC testnet — `0xbD875FBC6048461f703
 6. Try the live app on BNB Smart Chain testnet: connect a wallet, claim 100 test cUSDC, seal a bid, and claim
    privately after settlement. Every launch is registered in an ownerless on-chain registry.
 
-   Demo: _link_ · Code: github.com/bolajiev/veil
+   Demo: veil-bnb.vercel.app · Code: github.com/bolajiev/veil
 
    Built for Zama Season 6. #Zama #FHE #BNBChain
 
@@ -68,9 +68,9 @@ Show the home page and the “How a sealed book clears” card.
 > the sale clears. They can front-run me or pile into the same tier and dilute me. VEIL puts bid quantities,
 > escrow, allocations, and refunds on FHE ciphertexts. The contract does the clearing math homomorphically.”
 
-### 0:50–1:30 — Completed launch (screen: Veil Pilot)
+### 0:50–1:30 — Completed launch (screen: Veil Anchor)
 
-Open the settled **Veil Pilot** launch.
+Open the settled **Veil Anchor** launch.
 
 > “This is a completed launch. Before close, every tier showed a locked ciphertext. After close, anyone can
 > decrypt the aggregate demand curve and the single clearing price — here it cleared at ten cents, with the
@@ -98,7 +98,7 @@ transaction showing the `BidPlaced` event with no quantity.
 
 ### 2:25–2:50 — Clearing + privacy (screen)
 
-Scroll back to Veil Pilot’s demand chart, then the Create Launch page briefly.
+Scroll back to Veil Anchor’s demand chart, then the Create Launch page briefly.
 
 > “Closing is permissionless: anyone marks the aggregate handles publicly decryptable, fetches one KMS proof
 > across all tiers, and calls settle. The contract verifies that proof on-chain, computes the uniform clearing
@@ -177,6 +177,13 @@ viem, `@zama-fhe/sdk` 3.10, `@zama-fhe/react-sdk` 3.10, React 19, Vite, TypeScri
 - `npm test` — 7 FHEVM end-to-end tests in `test/Veil.ts`: uniform clearing + private settlement, full refunds
   on failed auction, encrypted dropping of over-balance and over-supply bids, pro-rata marginal allocation,
   pre-close/third-party decryption denial + bid privacy, issuer-only registry registration.
-- Live BSC testnet transactions: registry deploy, demo launch deploy + registration, six encrypted bids,
-  close + public decrypt + settle proof verification, six private claims, unsold withdrawal. _Add tx hashes
-  after deployment._
+- Live BSC testnet transactions:
+  - Registry deploy: `0xfee68962eb9b6c4693e72959a93a632b5a53e9756532184e95ec95587a590c44`
+  - Veil Genesis deploy: `0x8308c544c730ad63eed3821c8cce30c4472d00473221f63385a630dae8609982`
+  - Veil Genesis sealed bids (6 CLI + 1 browser UI bid): `0x9e2ccbae…`, `0x380d1eb3…`, `0xc5d47378…`,
+    `0xd21242e6…`, `0x556e44a0…`, `0x1eae754b…`, UI bid `0xe2338a0c9a23f6c25b93e7bee1dec6fbab4807636a1792053f893756ce43bf4b`
+  - Veil Anchor deploy: `0xa26896cc5c4e24830cf2507b4939ea6b77d8809d46c1c92a621bf8915df61dea`
+  - Veil Anchor sealed bids 0–5: `0x8fbee900…`, `0x29b17649…`, `0x4b569144…`, `0xf75563ac…`,
+    `0x536c0629…`, `0x44e1ec44…`
+  - Veil Anchor close: `0x3fa89b2e27de1385abc84c584bc7bcedf38809e90b0bbd3cbcbd613c9a54b583`
+  - Veil Anchor settle / claims / unsold withdrawal: _add after relayer recovery_
