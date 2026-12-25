@@ -155,6 +155,19 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Run a CLI task and force process exit so SDK worker handles cannot keep Hardhat alive. */
+export async function exitAfter(run: () => Promise<void>): Promise<never> {
+  let code = 0;
+  try {
+    await run();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    code = 1;
+  }
+  await sleep(120);
+  process.exit(code);
+}
+
 export async function withRetry<T>(fn: () => Promise<T>, attempts = 6, delayMs = 3000): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt < attempts; attempt++) {

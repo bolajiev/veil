@@ -102,7 +102,9 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 5, delayMs = 2500):
 
 async function decryptHandle(sdk: ZamaSDK, handle: Hex, contractAddress: Address): Promise<bigint> {
   if (!handle || handle.toLowerCase() === ZERO_HANDLE) return 0n;
-  const clear = await sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress }]);
+  const clear = await sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress }], {
+    timeout: 30_000,
+  });
   return asBigInt(clear[handle]);
 }
 
@@ -704,14 +706,14 @@ export function useVeil(selectedLaunch: Address | null) {
         args: [address],
       });
       setQuoteHandle(handle);
-      try {
-        const value = await decryptHandle(sdk, handle, QUOTE_ADDRESS);
-        setQuoteBalance(value);
-      } catch {
-        // The handle decrypt effect will retry once the permit is registered.
-      }
       notify("100 test cUSDC added to your confidential balance.");
       bump();
+      // Decryption is asynchronous and must not hold the pending state or block bidding.
+      void decryptHandle(sdk, handle, QUOTE_ADDRESS)
+        .then((value) => setQuoteBalance(value))
+        .catch(() => {
+          // The handle decrypt effect retries once the permit/relayer is ready.
+        });
     } catch (caught) {
       reportError(caught);
     } finally {
@@ -781,7 +783,7 @@ export function useVeil(selectedLaunch: Address | null) {
           functionName: "bid",
           args: [tick, encrypted.encryptedValues[0], encrypted.inputProof],
           chainId: BSC_TESTNET_CHAIN_ID,
-          gas: 5_000_000n,
+          gas: 2_500_000n,
         });
         await waitForTransactionReceipt(wagmiConfig, { hash });
         notify(`Sealed bid placed at ${formatUsd(price)} — your quantity stays encrypted.`);
@@ -826,7 +828,7 @@ export function useVeil(selectedLaunch: Address | null) {
         abi: veilLaunchAbi,
         functionName: "close",
         chainId: BSC_TESTNET_CHAIN_ID,
-        gas: 900_000n,
+        gas: 500_000n,
       });
       await waitForTransactionReceipt(wagmiConfig, { hash });
       notify("Sale closed. Aggregate demand is now publicly decryptable.");
@@ -868,7 +870,7 @@ export function useVeil(selectedLaunch: Address | null) {
         functionName: "settle",
         args: [result.abiEncodedClearValues, result.decryptionProof],
         chainId: BSC_TESTNET_CHAIN_ID,
-        gas: 2_000_000n,
+        gas: 1_000_000n,
       });
       await waitForTransactionReceipt(wagmiConfig, { hash });
       const state = await fetchLaunch(selectedLaunch);
@@ -902,7 +904,7 @@ export function useVeil(selectedLaunch: Address | null) {
           functionName: "claim",
           args: [bidId],
           chainId: BSC_TESTNET_CHAIN_ID,
-          gas: 3_500_000n,
+          gas: 1_500_000n,
         });
         await waitForTransactionReceipt(wagmiConfig, { hash });
         notify("Claimed. Allocation and refund were transferred as ciphertext.");
@@ -930,7 +932,7 @@ export function useVeil(selectedLaunch: Address | null) {
         abi: veilLaunchAbi,
         functionName: "withdrawUnsold",
         chainId: BSC_TESTNET_CHAIN_ID,
-        gas: 1_200_000n,
+        gas: 1_000_000n,
       });
       await waitForTransactionReceipt(wagmiConfig, { hash });
       notify("Unsold tokens withdrawn to the issuer.");
@@ -992,7 +994,7 @@ export function useVeil(selectedLaunch: Address | null) {
             input.endTime,
           ],
           chainId: BSC_TESTNET_CHAIN_ID,
-          gas: 9_000_000n,
+          gas: 6_000_000n,
         });
         const receipt = await waitForTransactionReceipt(wagmiConfig, { hash });
         const launchAddress = receipt.contractAddress;
@@ -1004,7 +1006,7 @@ export function useVeil(selectedLaunch: Address | null) {
           functionName: "register",
           args: [launchAddress],
           chainId: BSC_TESTNET_CHAIN_ID,
-          gas: 900_000n,
+          gas: 500_000n,
         });
         await waitForTransactionReceipt(wagmiConfig, { hash: registerHash });
         notify(`Launch deployed and registered at ${shortAddress(launchAddress)}.`);

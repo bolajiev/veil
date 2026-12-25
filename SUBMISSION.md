@@ -5,16 +5,16 @@ Everything needed to submit VEIL to the Zama Developer Program Season 6 (BNB Pri
 
 ## 1. Links
 
-| Item                                          | Value                            |
-| --------------------------------------------- | -------------------------------- |
-| Live app                                      | _add Vercel URL_                 |
-| GitHub                                        | https://github.com/bolajiev/veil |
-| VeilRegistry (BSC testnet 97)                 | _add address_                    |
-| Veil Pilot (settled demo launch)              | _add address + `?launch=` URL_   |
-| Veil Genesis (live demo launch)               | _add address + `?launch=` URL_   |
-| Demo video (≤ 3 min, real person, real voice) | _add YouTube/Loom URL_           |
-| X thread / article                            | _add URL_                        |
-| HackQuest submission                          | _add URL after submitting_       |
+| Item                                          | Value                                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Live app                                      | https://veil-bnb.vercel.app                                                                                                          |
+| GitHub                                        | https://github.com/bolajiev/veil                                                                                                     |
+| VeilRegistry (BSC testnet 97)                 | `0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5`                                                                                         |
+| Veil Anchor (completed demo launch)           | `0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99` · [app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) |
+| Veil Genesis (live demo launch)               | `0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0` · [app](https://veil-bnb.vercel.app/?launch=0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0) |
+| Demo video (≤ 3 min, real person, real voice) | _add YouTube/Loom URL_                                                                                                               |
+| X thread / article                            | _add URL_                                                                                                                            |
+| HackQuest submission                          | _add URL after submitting_                                                                                                           |
 
 Official quote asset: Zama `cUSDCMock` on BSC testnet — `0xbD875FBC6048461f703691793049Da082CeF9e78`
 (underlying `USDCMock`: `0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`).
@@ -159,11 +159,12 @@ viem, `@zama-fhe/sdk` 3.10, `@zama-fhe/react-sdk` 3.10, React 19, Vite, TypeScri
 
 **Contract addresses (BSC testnet 97):**
 
-- VeilRegistry: _add_
-- Veil Pilot (settled): _add_ · token: _add_
-- Veil Genesis (live): _add_ · token: _add_
+- VeilRegistry: `0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5`
+- Veil Anchor (completed): launch `0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99`, token `0x0Bb9CDa1Aff5578d4F84daa169D12a8A700C9aF0`
+- Veil Genesis (live): launch `0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0`, token `0x2C66260839124436AA3D77AfF279B114026b9593`
+- Quote asset: cUSDCMock `0xbD875FBC6048461f703691793049Da082CeF9e78`
 
-**Frontend URL:** _add_
+**Frontend URL:** https://veil-bnb.vercel.app
 
 **Video URL:** _add_
 

@@ -11,6 +11,7 @@ import {
   createBidderWallet,
   createZamaNodeSdk,
   demoRecordPath,
+  exitAfter,
   formatUsd,
   parseBidSpec,
   parsePriceToUnits,
@@ -29,7 +30,7 @@ const DEFAULT_TICKS = '0.05,0.10,0.20,0.30';
 const DEFAULT_BIDS = '0:200000,1:380000,1:220000,2:250000,2:150000,3:120000';
 const DEFAULT_DURATION = String(7 * 24 * 60 * 60);
 
-const seedDemo: NewTaskActionFunction = async (_args, hre) => {
+const run: NewTaskActionFunction = async (_args, hre) => {
   const connection = await hre.network.create();
   const publicClient = await connection.viem.getPublicClient();
   const chainId = await publicClient.getChainId();
@@ -92,7 +93,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
     }
   }
 
-  const fundingPerBidder = parseEther(process.env.VEIL_BIDDER_FUNDING_TBNB ?? '0.002');
+  const fundingPerBidder = parseEther(process.env.VEIL_BIDDER_FUNDING_TBNB ?? '0.0005');
   const balance = await publicClient.getBalance({ address: issuer });
   const minGasReserve = parseEther('0.001');
   const needed = fundingPerBidder * BigInt(bidSpecs.length) + minGasReserve;
@@ -115,7 +116,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
   const { contract: launchContract, deploymentTransaction } = await connection.viem.sendDeploymentTransaction(
     'VeilLaunch',
     [quote, issuer, name, symbol, supply, ticks, startTime, endTime],
-    { gas: 9_000_000n },
+    { gas: 6_000_000n },
   );
   const launch = launchContract.address;
   const deployTx = deploymentTransaction.hash;
@@ -143,7 +144,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
     functionName: 'register',
     args: [launch],
     account: issuerWallet.account,
-    gas: 1_000_000n,
+    gas: 500_000n,
   });
   const registerReceipt = await publicClient.waitForTransactionReceipt({ hash: registerHash });
   if (registerReceipt.status !== 'success') throw new Error(`Registration reverted: ${registerHash}`);
@@ -222,7 +223,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
         functionName: 'wrap',
         args: [bidder, cost],
         account: bidderAccount,
-        gas: 400_000n,
+        gas: 800_000n,
       });
       const wrapReceipt = await publicClient.waitForTransactionReceipt({ hash: wrapHash });
       if (wrapReceipt.status !== 'success') throw new Error(`Wrap reverting: ${wrapHash}`);
@@ -252,7 +253,7 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
         functionName: 'bid',
         args: [tick, encryptedQty, encrypted.inputProof],
         account: bidderAccount,
-        gas: 5_000_000n,
+        gas: 2_500_000n,
       });
       const bidReceipt = await publicClient.waitForTransactionReceipt({ hash: bidHash });
       if (bidReceipt.status !== 'success') throw new Error(`Bid reverted: ${bidHash}`);
@@ -311,6 +312,12 @@ const seedDemo: NewTaskActionFunction = async (_args, hre) => {
   console.log('\nNext: when the window ends, run:');
   console.log('  npx hardhat --network bscTestnet veil close-settle');
   console.log('  npx hardhat --network bscTestnet veil claim-demo');
+};
+
+const seedDemo: NewTaskActionFunction = async (args, hre) => {
+  await exitAfter(async () => {
+    await run(args, hre);
+  });
 };
 
 export default seedDemo;

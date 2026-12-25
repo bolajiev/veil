@@ -9,7 +9,16 @@ owner.
 > Zama Developer Program — Season 6 / BNB Privacy Hackathon · target use case: _sealed-bid allocations for token
 > sales and launchpads_.
 
-Live demo: _<filled in after BSC testnet deployment>_
+Live demo: **https://veil-bnb.vercel.app**
+
+- **Veil Registry** (ownerless index, chain 97): [`0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5`](https://testnet.bscscan.com/address/0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5)
+- **Veil Genesis** — live sealed-bid launch, 7 encrypted bids, closes 15 Jan 2027 22:00 UTC:
+  [`0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0`](https://testnet.bscscan.com/address/0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0) ·
+  [open in app](https://veil-bnb.vercel.app/?launch=0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0)
+- **Veil Anchor** — completed demo launch (six sealed bids, clears at $0.10 with 80% marginal fill):
+  [`0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99`](https://testnet.bscscan.com/address/0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) ·
+  [open in app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99)
+- GitHub: **https://github.com/bolajiev/veil**
 
 ## Why confidentiality is structural
 
@@ -171,7 +180,7 @@ decryption on real networks (the Hardhat plugin's FHE helpers are for dev networ
 
    Environment overrides: `VEIL_REGISTRY`, `VEIL_NAME`, `VEIL_SYMBOL`, `VEIL_SUPPLY`, `VEIL_TICKS` (comma-separated
    USD prices), `VEIL_DURATION_SECONDS`, `VEIL_DEMO_BIDS` (comma-separated `tick:qty` pairs),
-   `VEIL_BIDDER_FUNDING_TBNB` (default `0.002` per bidder).
+   `VEIL_BIDDER_FUNDING_TBNB` (default `0.0005` per bidder).
 
 2. After `endTime`, close the sale, fetch the public decryption proof for all aggregate demand handles, and settle:
 

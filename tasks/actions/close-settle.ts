@@ -2,7 +2,14 @@ import { getAddress, type Address, type Hex } from 'viem';
 import type { NewTaskActionFunction } from 'hardhat/types/tasks';
 
 import { launchAbi } from '../abis.js';
-import { BSC_TESTNET_CHAIN_ID, createZamaNodeSdk, formatUsd, loadDemoRecord, withRetry } from '../demo-helpers.js';
+import {
+  BSC_TESTNET_CHAIN_ID,
+  createZamaNodeSdk,
+  exitAfter,
+  formatUsd,
+  loadDemoRecord,
+  withRetry,
+} from '../demo-helpers.js';
 
 function toBigIntValue(value: unknown): bigint {
   if (typeof value === 'bigint') return value;
@@ -11,7 +18,7 @@ function toBigIntValue(value: unknown): bigint {
   return 0n;
 }
 
-const closeSettle: NewTaskActionFunction = async (_args, hre) => {
+const run: NewTaskActionFunction = async (_args, hre) => {
   const connection = await hre.network.create();
   const publicClient = await connection.viem.getPublicClient();
   const chainId = await publicClient.getChainId();
@@ -52,7 +59,7 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
         abi: launchAbi,
         functionName: 'close',
         account: issuerWallet.account,
-        gas: 1_000_000n,
+        gas: 500_000n,
       });
       const closeReceipt = await publicClient.waitForTransactionReceipt({ hash: closeHash });
       if (closeReceipt.status !== 'success') throw new Error(`close() reverted: ${closeHash}`);
@@ -68,7 +75,11 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
     console.log('Requesting public decryption proof for aggregate demand from the Zama KMS...');
     const sdk = createZamaNodeSdk(publicClient);
     try {
-      const result = await withRetry(() => sdk.decryption.decryptPublicValues([...handles]), 8, 4000);
+      const result = await withRetry(
+        () => sdk.decryption.decryptPublicValues([...handles], { timeout: 60_000 }),
+        4,
+        5000,
+      );
       const values = handles.map((handle: Hex) => {
         const key = handle.toLowerCase() as Hex;
         const exact = result.clearValues[handle] ?? result.clearValues[key];
@@ -83,7 +94,7 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
         functionName: 'settle',
         args: [result.abiEncodedClearValues, result.decryptionProof],
         account: issuerWallet.account,
-        gas: 2_000_000n,
+        gas: 1_000_000n,
       });
       const settleReceipt = await publicClient.waitForTransactionReceipt({ hash: settleHash });
       if (settleReceipt.status !== 'success') throw new Error(`settle() reverted: ${settleHash}`);
@@ -128,6 +139,12 @@ const closeSettle: NewTaskActionFunction = async (_args, hre) => {
   }
   console.log('\nNext: claim every bid privately (uses saved demo bidder keys):');
   console.log('  npx hardhat --network bscTestnet veil claim-demo');
+};
+
+const closeSettle: NewTaskActionFunction = async (args, hre) => {
+  await exitAfter(async () => {
+    await run(args, hre);
+  });
 };
 
 export default closeSettle;

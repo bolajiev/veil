@@ -119,24 +119,11 @@ contract VeilLaunch is ZamaMultiChainConfig {
         ebool sane = FHE.le(qty, supply);
         euint64 bounded = FHE.select(sane, qty, FHE.asEuint64(0));
 
-        // Max cost at the bidder's chosen tier. The launch always has enough quote headroom because
-        // bounded <= supply and the constructor checks supply * maxPrice fits in uint64.
-        euint64 cost = FHE.div(FHE.mul(bounded, tickPrices[tick]), UNIT);
-        FHE.allowTransient(cost, quote);
-        ebool paid = IConfidentialERC20(quote).confidentialTransferFrom(msg.sender, address(this), cost);
-
-        ebool counted = FHE.and(paid, sane);
-        euint64 countedQty = FHE.select(counted, bounded, FHE.asEuint64(0));
-        euint64 escrow = FHE.select(paid, cost, FHE.asEuint64(0));
+        (euint64 countedQty, euint64 escrow) = _collectEscrow(bounded, tickPrices[tick]);
 
         _demand[tick] = FHE.add(_demand[tick], countedQty);
         FHE.allowThis(_demand[tick]);
         _demandHandles[tick] = euint64.unwrap(_demand[tick]);
-
-        FHE.allowThis(countedQty);
-        FHE.allow(countedQty, msg.sender);
-        FHE.allowThis(escrow);
-        FHE.allow(escrow, msg.sender);
 
         bidId = _bids.length;
         _bids.push(
@@ -155,6 +142,25 @@ contract VeilLaunch is ZamaMultiChainConfig {
         unclaimedBids++;
 
         emit BidPlaced(bidId, msg.sender, tick);
+    }
+
+    /// @notice Pull encrypted cUSDC escrow and drop the bid homomorphically if the transfer fails or costs 0.
+    /// @dev ERC-7984 tokens return the encrypted amount actually moved (0 on insufficient balance).
+    function _collectEscrow(
+        euint64 bounded,
+        uint64 tickPrice
+    ) internal returns (euint64 countedQty, euint64 escrow) {
+        euint64 cost = FHE.div(FHE.mul(bounded, tickPrice), UNIT);
+        FHE.allowTransient(cost, quote);
+        euint64 transferred = IConfidentialERC20(quote).confidentialTransferFrom(msg.sender, address(this), cost);
+        ebool paid = FHE.gt(transferred, 0);
+        countedQty = FHE.select(paid, bounded, FHE.asEuint64(0));
+        escrow = FHE.select(paid, cost, FHE.asEuint64(0));
+
+        FHE.allowThis(countedQty);
+        FHE.allow(countedQty, msg.sender);
+        FHE.allowThis(escrow);
+        FHE.allow(escrow, msg.sender);
     }
 
     /// @notice After the sale ends, make every aggregate demand handle publicly decryptable.

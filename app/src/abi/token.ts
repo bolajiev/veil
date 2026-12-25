@@ -167,7 +167,7 @@ export const veilTokenAbi = [
     "name": "confidentialTransfer",
     "outputs": [
       {
-        "internalType": "ebool",
+        "internalType": "euint64",
         "name": "",
         "type": "bytes32"
       }
@@ -191,7 +191,7 @@ export const veilTokenAbi = [
     "name": "confidentialTransfer",
     "outputs": [
       {
-        "internalType": "ebool",
+        "internalType": "euint64",
         "name": "",
         "type": "bytes32"
       }
@@ -225,8 +225,8 @@ export const veilTokenAbi = [
     "name": "confidentialTransferFrom",
     "outputs": [
       {
-        "internalType": "ebool",
-        "name": "",
+        "internalType": "euint64",
+        "name": "transferred",
         "type": "bytes32"
       }
     ],
@@ -254,8 +254,8 @@ export const veilTokenAbi = [
     "name": "confidentialTransferFrom",
     "outputs": [
       {
-        "internalType": "ebool",
-        "name": "",
+        "internalType": "euint64",
+        "name": "transferred",
         "type": "bytes32"
       }
     ],

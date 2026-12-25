@@ -2,9 +2,9 @@ import { getAddress, parseEther, type Address } from 'viem';
 import type { NewTaskActionFunction } from 'hardhat/types/tasks';
 
 import { launchAbi } from '../abis.js';
-import { BSC_TESTNET_CHAIN_ID, createBidderWallet, loadDemoRecord } from '../demo-helpers.js';
+import { BSC_TESTNET_CHAIN_ID, createBidderWallet, exitAfter, loadDemoRecord } from '../demo-helpers.js';
 
-const claimDemo: NewTaskActionFunction = async (_args, hre) => {
+const run: NewTaskActionFunction = async (_args, hre) => {
   const connection = await hre.network.create();
   const publicClient = await connection.viem.getPublicClient();
   const chainId = await publicClient.getChainId();
@@ -25,7 +25,7 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
   }
 
   const claims: { bidder: Address; bidId: string; tx: string }[] = [];
-  const topUp = parseEther('0.001');
+  const topUpTarget = parseEther('0.0002');
   for (const entry of record.bidders) {
     const wallet = createBidderWallet(entry.privateKey);
     const account = wallet.account;
@@ -49,8 +49,9 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
       if (bid[6]) continue;
 
       const balance = await publicClient.getBalance({ address: bidder });
-      if (balance < topUp) {
-        console.log(`Topping up ${bidder} with 0.001 tBNB for claim gas...`);
+      if (balance < topUpTarget) {
+        const topUp = topUpTarget - balance;
+        console.log(`Topping up ${bidder} for claim gas...`);
         const fundHash = await issuerWallet.sendTransaction({
           to: bidder,
           value: topUp,
@@ -66,7 +67,7 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
         functionName: 'claim',
         args: [bidId],
         account,
-        gas: 3_500_000n,
+        gas: 1_500_000n,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash: claimHash });
       if (receipt.status !== 'success') throw new Error(`claim(${bidId.toString()}) reverted: ${claimHash}`);
@@ -94,7 +95,7 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
       abi: launchAbi,
       functionName: 'withdrawUnsold',
       account: issuerWallet.account,
-      gas: 1_200_000n,
+      gas: 1_000_000n,
     });
     const receipt = await publicClient.waitForTransactionReceipt({ hash: withdrawHash });
     if (receipt.status !== 'success') throw new Error(`withdrawUnsold() reverted: ${withdrawHash}`);
@@ -117,6 +118,12 @@ const claimDemo: NewTaskActionFunction = async (_args, hre) => {
       2,
     ),
   );
+};
+
+const claimDemo: NewTaskActionFunction = async (args, hre) => {
+  await exitAfter(async () => {
+    await run(args, hre);
+  });
 };
 
 export default claimDemo;

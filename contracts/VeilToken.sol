@@ -6,7 +6,8 @@ import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
 /// @title VeilToken
 /// @notice A fixed-supply ERC-7984-style confidential token used as the asset of a VEIL launch.
-/// @dev Amounts and balances are encrypted. Only the holder can decrypt their own balance.
+/// @dev Amounts and balances are encrypted. Only the holder can decrypt their own balance. Transfers return
+///      the encrypted amount actually moved (zero when the balance is insufficient), matching ERC-7984.
 contract VeilToken is ZamaMultiChainConfig {
     string public name;
     string public symbol;
@@ -57,7 +58,8 @@ contract VeilToken is ZamaMultiChainConfig {
         return _operators[owner][spender] >= block.timestamp;
     }
 
-    function confidentialTransfer(address to, euint64 amount) external returns (ebool) {
+    function confidentialTransfer(address to, euint64 amount) external returns (euint64) {
+        require(FHE.isAllowed(amount, msg.sender), "VEIL: amount not allowed");
         return _transfer(msg.sender, to, amount);
     }
 
@@ -65,14 +67,19 @@ contract VeilToken is ZamaMultiChainConfig {
         address to,
         externalEuint64 encryptedAmount,
         bytes calldata inputProof
-    ) external returns (ebool) {
-        euint64 amount = FHE.fromExternal(encryptedAmount, inputProof);
-        return _transfer(msg.sender, to, amount);
+    ) external returns (euint64) {
+        return _transfer(msg.sender, to, FHE.fromExternal(encryptedAmount, inputProof));
     }
 
-    function confidentialTransferFrom(address from, address to, euint64 amount) external returns (ebool) {
+    function confidentialTransferFrom(
+        address from,
+        address to,
+        euint64 amount
+    ) external returns (euint64 transferred) {
+        require(FHE.isAllowed(amount, msg.sender), "VEIL: amount not allowed");
         require(isOperator(from, msg.sender), "VEIL: not operator");
-        return _transfer(from, to, amount);
+        transferred = _transfer(from, to, amount);
+        FHE.allowTransient(transferred, msg.sender);
     }
 
     function confidentialTransferFrom(
@@ -80,10 +87,10 @@ contract VeilToken is ZamaMultiChainConfig {
         address to,
         externalEuint64 encryptedAmount,
         bytes calldata inputProof
-    ) external returns (ebool) {
+    ) external returns (euint64 transferred) {
         require(isOperator(from, msg.sender), "VEIL: not operator");
-        euint64 amount = FHE.fromExternal(encryptedAmount, inputProof);
-        return _transfer(from, to, amount);
+        transferred = _transfer(from, to, FHE.fromExternal(encryptedAmount, inputProof));
+        FHE.allowTransient(transferred, msg.sender);
     }
 
     function _mint(address to, uint64 amount) internal {
@@ -100,7 +107,9 @@ contract VeilToken is ZamaMultiChainConfig {
         emit ConfidentialTransfer(address(0), to, encrypted);
     }
 
-    function _transfer(address from, address to, euint64 amount) internal returns (ebool) {
+    /// @dev Moves up to `amount` and returns the encrypted amount actually transferred (0 on failure).
+    function _transfer(address from, address to, euint64 amount) internal returns (euint64 transferred) {
+        require(from != address(0), "VEIL: sender");
         require(to != address(0), "VEIL: recipient");
 
         if (!FHE.isInitialized(_balances[from])) {
@@ -111,18 +120,18 @@ contract VeilToken is ZamaMultiChainConfig {
         }
 
         ebool ok = FHE.ge(_balances[from], amount);
-        euint64 sent = FHE.select(ok, amount, FHE.asEuint64(0));
+        transferred = FHE.select(ok, amount, FHE.asEuint64(0));
 
-        _balances[from] = FHE.sub(_balances[from], sent);
-        _balances[to] = FHE.add(_balances[to], sent);
+        _balances[from] = FHE.sub(_balances[from], transferred);
+        _balances[to] = FHE.add(_balances[to], transferred);
         _writeBalance(from, _balances[from]);
         _writeBalance(to, _balances[to]);
 
-        // The caller may need the success flag (VEIL's launch does), so grant it.
-        FHE.allow(ok, msg.sender);
+        FHE.allowThis(transferred);
+        FHE.allow(transferred, from);
+        FHE.allow(transferred, to);
 
-        emit ConfidentialTransfer(from, to, sent);
-        return ok;
+        emit ConfidentialTransfer(from, to, transferred);
     }
 
     function _writeBalance(address owner, euint64 balance) private {
