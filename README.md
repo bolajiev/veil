@@ -11,12 +11,12 @@ owner.
 
 Live demo: **https://veil-bnb.vercel.app**
 
-- **Veil Registry** (ownerless index, chain 97): [`0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5`](https://testnet.bscscan.com/address/0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5)
+- **Veil Registry** (ownerless index, chain 97): [`0x81c2BB680d1BAB110a70788f2Ac60fA95b913ba9`](https://testnet.bscscan.com/address/0x81c2BB680d1BAB110a70788f2Ac60fA95b913ba9)
 - **Veil Genesis** — live sealed-bid launch, 7 encrypted bids, closes 15 Jan 2027 22:00 UTC:
   [`0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0`](https://testnet.bscscan.com/address/0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0) ·
   [open in app](https://veil-bnb.vercel.app/?launch=0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0)
-- **Veil Anchor** — closed demo launch with six sealed bids (clears at $0.10 with 80% marginal fill; public
-  decrypt/settle is queued behind the Zama BNB testnet decryption incident of 24–25 Dec 2026):
+- **Veil Anchor** — settled demo launch with six sealed bids (cleared at $0.10 with 80% marginal fill; all six
+  bids claimed and unsold tokens withdrawn):
   [`0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99`](https://testnet.bscscan.com/address/0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) ·
   [open in app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99)
 - GitHub: **https://github.com/bolajiev/veil**
@@ -221,6 +221,23 @@ For a short "completed" demo launch, set e.g. `VEIL_DURATION_SECONDS=600` and `V
 step 1, then run steps 2–3 after the ten-minute window ends. For a long-running live launch, use a window that ends
 near the submission deadline; anyone can call `close()` and `settle()` after it ends.
 
+## Security update (25 Dec 2026)
+
+An audit found a `uint64` wrap in the original escrow/charge math: `supply * maxPrice / 1e6 <= uint64 max`
+allowed the quotient to fit while the intermediate `qty * price` product wrapped before division. The fix:
+
+- Escrow cost and claim charge now compute `euint128` products and divide by `UNIT` before narrowing to
+  `euint64` (the constructor bound guarantees the quotient fits).
+- Bid quantities that would overflow a tier's encrypted demand bucket are dropped homomorphically before escrow
+  is pulled.
+- Settlement curve sums use `uint256`.
+- The regression suite in `test/OverflowPoC.ts` reproduces the reported wrapped-escrow attack and verifies it
+  is neutralized, while legitimate raises whose `supply × price` exceeds `uint64` still work.
+
+The deployed demo launches (Genesis `0x1CC3…f3f0` and Anchor `0xE85b…1E99`) predate this patch but are not
+exploitable: their `supply × maxPrice` is `3 × 10^17`, far below `2^64`. New launches created through the app use
+the patched `VeilLaunch` bytecode.
+
 ## Privacy and trust notes
 
 - **FHEVM decryption model** — aggregate demand handles are made publicly decryptable at `close()`. The KMS
@@ -232,9 +249,11 @@ near the submission deadline; anyone can call `close()` and `settle()` after it 
 - **Bid privacy from the issuer/operator** — the contract is the only ACL principal for `_demand`, and only the
   bidder is allowed to decrypt their own bid fields (plus contract internals for computation). The deployer of
   the demo launch necessarily knows the demo bid values it seeded; real launches have no such party.
-- **Bounds** — quantities, supply, prices, and accumulated demand are `uint64`; the constructor enforces
-  `supply * maxPrice / 1e6 <= uint64 max`, and bids larger than `supply` are dropped homomorphically. Total
-  demand per tier is assumed to stay below `2^64`.
+- **Bounds** — quantities, supply, prices, and per-tier demand are `uint64`. The constructor bounds the maximum
+  raise: `supply * maxPrice / 1e6 <= uint64 max`. Escrow cost and claim charge multiply in `euint128` and divide
+  before narrowing to `euint64`, so the intermediate product cannot wrap. Bids larger than `supply`, zero-cost
+  bids, and bids that would overflow a tier's `uint64` demand bucket (detected homomorphically via the wrapped
+  sum) are dropped with encrypted qty/escrow `0`. Settlement accumulates the public demand curve in `uint256`.
 - **No anti-sybil / minimum bid** — any address can place an encrypted bid; a launch may add a minimum tier price
   to make spam uneconomic. Spam bids only consume the bidder's own gas and never affect clearing unless funded.
 - **Integer rounding** — pro-rata allocation floors at the base unit; the issuer withdraws any dust with the

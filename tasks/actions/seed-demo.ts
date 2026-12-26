@@ -253,7 +253,7 @@ const run: NewTaskActionFunction = async (_args, hre) => {
         functionName: 'bid',
         args: [tick, encryptedQty, encrypted.inputProof],
         account: bidderAccount,
-        gas: 2_500_000n,
+        gas: 3_000_000n,
       });
       const bidReceipt = await publicClient.waitForTransactionReceipt({ hash: bidHash });
       if (bidReceipt.status !== 'success') throw new Error(`Bid reverted: ${bidHash}`);

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Address } from "viem";
 import { explorerAddress, REGISTRY_ADDRESS } from "./config";
-import { formatDateTime, formatDuration, formatTokens, shortAddress } from "./format";
+import { formatDateTime, formatDuration, formatTokens, formatUsd, shortAddress } from "./format";
 import { ArrowIcon, SealMark, WaxSeal } from "./icons";
 import type { VeilApi } from "./useVeil";
 
@@ -201,22 +201,51 @@ export function Home({
           <div className="launch-grid">
             {launches.map((entry, index) => {
               const upcoming = now < entry.startTime;
-              const live = now >= entry.startTime && now < entry.endTime;
-              const status = live ? "live" : upcoming ? "upcoming" : "closed";
-              const statusLabel = live
-                ? "Live"
-                : upcoming
-                  ? "Upcoming"
-                  : "Window ended";
+              const live = !entry.closed && now >= entry.startTime && now < entry.endTime;
+              const cardState = live ? "live" : upcoming ? "upcoming" : "closed";
+              const phase = entry.settled
+                ? entry.clearingPrice > 0n
+                  ? "settled"
+                  : "unsold"
+                : entry.closed
+                  ? "settling"
+                  : live
+                    ? "live"
+                    : upcoming
+                      ? "upcoming"
+                      : "ended";
+              const statusLabel =
+                phase === "settled"
+                  ? "Settled"
+                  : phase === "unsold"
+                    ? "Unsold"
+                    : phase === "settling"
+                      ? "Ready to settle"
+                      : live
+                        ? "Live"
+                        : upcoming
+                          ? "Upcoming"
+                          : "Window ended";
+              const timeLabel = entry.settled
+                ? entry.clearingPrice > 0n
+                  ? `cleared ${formatUsd(entry.clearingPrice)}`
+                  : "no clearing tier"
+                : phase === "settling"
+                  ? "awaiting settlement"
+                  : live
+                    ? `${shortDuration(Number(entry.endTime - now))} left`
+                    : upcoming
+                      ? `opens in ${shortDuration(Number(entry.startTime - now))}`
+                      : formatDateTime(entry.endTime);
               return (
                 <button
-                  className={`launch-card ${status}`}
+                  className={`launch-card ${cardState} ${phase === "settled" ? "settled" : phase === "unsold" ? "unsold" : ""}`}
                   key={entry.launch}
                   onClick={() => onOpenLaunch(entry.launch)}
                 >
                   <div className="launch-card-top">
                     <span className="mono launch-index">N° {String(launches.length - index).padStart(2, "0")}</span>
-                    <span className={`stamp phase-${status}`}>{statusLabel}</span>
+                    <span className={`stamp phase-${phase}`}>{statusLabel}</span>
                   </div>
                   <div className="launch-card-name serif">
                     {entry.name} <span className="launch-symbol">${entry.symbol}</span>
@@ -224,13 +253,7 @@ export function Home({
                   <div className="launch-card-meta mono">
                     <span>{formatTokens(entry.supply, 0)} supply</span>
                     <span>{entry.tickCount} tiers</span>
-                    <span>
-                      {live
-                        ? `${shortDuration(Number(entry.endTime - now))} left`
-                        : upcoming
-                          ? `opens in ${shortDuration(Number(entry.startTime - now))}`
-                          : formatDateTime(entry.endTime)}
-                    </span>
+                    <span>{timeLabel}</span>
                   </div>
                   <div className="launch-card-foot">
                     <span className="mono muted">issuer {shortAddress(entry.issuer)}</span>
@@ -263,7 +286,10 @@ export function Home({
                 type="text"
                 placeholder="0x… launch contract"
                 value={directAddress}
-                onChange={(event) => setDirectAddress(event.target.value)}
+                onChange={(event) => {
+                  setDirectAddress(event.target.value);
+                  if (directError) setDirectError(null);
+                }}
                 spellCheck={false}
               />
             </div>

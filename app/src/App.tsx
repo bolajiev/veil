@@ -46,7 +46,7 @@ function Header({
 }) {
   return (
     <header className="topbar">
-      <button className="brand" onClick={onHome} aria-label="VEIL home">
+      <button className="brand" onClick={onHome}>
         <SealMark size={34} />
         <span className="brand-word serif">VEIL</span>
         <span className="brand-tag mono">SEALED-BID LAUNCHES</span>
@@ -152,38 +152,47 @@ function AppShell() {
 
       <Header api={api} route={route} onNavigate={navigate} onHome={goHome} />
 
-      {api.isConnected && api.wrongNetwork && (
-        <div className="notice-bar warn">
-          <span>
-            Your wallet is connected to chain {String(api.chainId)}. VEIL settles on BNB Smart Chain Testnet
-            (chain 97).
-          </span>
-          <button className="btn accent small" onClick={() => void api.switchNetwork()}>
-            Switch network
-          </button>
-        </div>
-      )}
+      <main>
+        {api.isConnected && api.wrongNetwork && (
+          <div className="notice-bar warn">
+            <span>
+              Your wallet is connected to chain {String(api.chainId)}. VEIL settles on BNB Smart Chain Testnet
+              (chain 97).
+            </span>
+            <button className="btn accent small" onClick={() => void api.switchNetwork()}>
+              Switch network
+            </button>
+          </div>
+        )}
 
-      {api.error && (
-        <div className="notice-bar error" role="alert">
-          <span>{api.error}</span>
-          <button className="icon-btn" onClick={api.clearError} aria-label="Dismiss error">
-            ×
-          </button>
-        </div>
-      )}
+        {api.error && (
+          <div className="notice-bar error" role="alert">
+            <span>{api.error}</span>
+            <button className="icon-btn" onClick={api.clearError} aria-label="Dismiss error">
+              ×
+            </button>
+          </div>
+        )}
 
-      {route.view === "home" && (
-        <Home
-          api={api}
-          onOpenLaunch={(launch) => navigate({ view: "launch", launch })}
-          onCreate={() => navigate({ view: "create" })}
-        />
-      )}
+        {route.view === "home" && (
+          <Home
+            api={api}
+            onOpenLaunch={(launch) => navigate({ view: "launch", launch })}
+            onCreate={() => navigate({ view: "create" })}
+          />
+        )}
 
-      {route.view === "create" && <CreateLaunch api={api} onCreated={handleCreated} onBack={goHome} />}
+        {route.view === "create" && <CreateLaunch api={api} onCreated={handleCreated} onBack={goHome} />}
 
-      {route.view === "launch" && <LaunchDetail api={api} launchAddress={route.launch} onBack={goHome} />}
+        {route.view === "launch" && <LaunchDetail api={api} launchAddress={route.launch} onBack={goHome} />}
+
+        {api.pending && (
+          <div className="pending-ticker" role="status" aria-live="polite">
+            <Spinner />
+            <span className="mono">{api.pending}</span>
+          </div>
+        )}
+      </main>
 
       <footer className="footer">
         <div className="footer-brand">
@@ -212,13 +221,6 @@ function AppShell() {
           <span className="muted">Built for Zama Season 6 · 2026</span>
         </div>
       </footer>
-
-      {api.pending && (
-        <div className="pending-ticker" role="status" aria-live="polite">
-          <Spinner />
-          <span className="mono">{api.pending}</span>
-        </div>
-      )}
     </div>
   );
 }

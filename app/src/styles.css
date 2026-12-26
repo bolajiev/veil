@@ -6,13 +6,13 @@
   --ink: #17140f;
   --ink-2: #2b261f;
   --ink-soft: #4b4439;
-  --muted: #7b7263;
+  --muted: #665e50;
   --rule: rgba(23, 20, 15, 0.14);
   --rule-strong: rgba(23, 20, 15, 0.32);
   --rule-faint: rgba(23, 20, 15, 0.08);
-  --vermillion: #d54524;
-  --vermillion-deep: #ad3218;
-  --vermillion-soft: rgba(213, 69, 36, 0.09);
+  --vermillion: #c23d1d;
+  --vermillion-deep: #9d2c15;
+  --vermillion-soft: rgba(194, 61, 29, 0.09);
   --olive: #59673c;
   --safe: #386848;
   --warn: #a3431f;
@@ -984,6 +984,14 @@ button.chip:hover {
   border-top-color: var(--olive);
 }
 
+.launch-card.settled {
+  border-top-color: var(--safe);
+}
+
+.launch-card.unsold {
+  border-top-color: var(--muted);
+}
+
 .launch-card:hover {
   transform: translate(-2px, -2px);
   border-color: var(--ink);
@@ -1604,7 +1612,7 @@ button.chip:hover {
 }
 
 .lifecycle-step span {
-  opacity: 0.55;
+  opacity: 1;
 }
 
 .lifecycle-step.done {

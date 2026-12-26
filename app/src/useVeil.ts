@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAccount, useChainId, useConnect, useDisconnect, useSwitchChain } from "wagmi";
-import { deployContract, readContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
+import {
+  deployContract,
+  getBytecode,
+  readContract,
+  waitForTransactionReceipt,
+  writeContract,
+} from "wagmi/actions";
 import { useEncrypt, useGrantPermit, useHasPermit, useZamaSDK } from "@zama-fhe/react-sdk";
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import { type Address, type Hex } from "viem";
@@ -38,6 +44,9 @@ export type RegistryLaunch = {
   startTime: bigint;
   endTime: bigint;
   tickCount: number;
+  closed: boolean;
+  settled: boolean;
+  clearingPrice: bigint;
 };
 
 export type LaunchState = {
@@ -109,6 +118,10 @@ async function decryptHandle(sdk: ZamaSDK, handle: Hex, contractAddress: Address
 }
 
 async function fetchLaunch(address: Address): Promise<LaunchState> {
+  const bytecode = await getBytecode(wagmiConfig, { address });
+  if (!bytecode || bytecode === "0x") {
+    throw new Error("No VeilLaunch contract found at this address on BNB Smart Chain testnet.");
+  }
   const [
     quote,
     issuer,
@@ -324,20 +337,42 @@ export function useVeil(selectedLaunch: Address | null) {
         functionName: "getLaunches",
         args: [0n, count],
       });
-      const mapped = page
-        .map((entry) => ({
-          launch: entry.launch,
-          issuer: entry.issuer,
-          saleToken: entry.saleToken,
-          name: entry.name,
-          symbol: entry.symbol,
-          supply: entry.supply,
-          startTime: entry.startTime,
-          endTime: entry.endTime,
-          tickCount: Number(entry.tickCount),
-        }))
-        .reverse();
-      setLaunches(mapped);
+      const mapped = await Promise.all(
+        page.map(async (entry) => {
+          const [closed, settled, clearingPrice] = await Promise.all([
+            readContract(wagmiConfig, {
+              address: entry.launch,
+              abi: veilLaunchAbi,
+              functionName: "closed",
+            }),
+            readContract(wagmiConfig, {
+              address: entry.launch,
+              abi: veilLaunchAbi,
+              functionName: "settled",
+            }),
+            readContract(wagmiConfig, {
+              address: entry.launch,
+              abi: veilLaunchAbi,
+              functionName: "clearingPrice",
+            }),
+          ]);
+          return {
+            launch: entry.launch,
+            issuer: entry.issuer,
+            saleToken: entry.saleToken,
+            name: entry.name,
+            symbol: entry.symbol,
+            supply: entry.supply,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
+            tickCount: Number(entry.tickCount),
+            closed,
+            settled,
+            clearingPrice,
+          };
+        }),
+      );
+      setLaunches(mapped.reverse());
     } catch (caught) {
       setLaunchesError(formatError(caught));
     } finally {
@@ -783,7 +818,7 @@ export function useVeil(selectedLaunch: Address | null) {
           functionName: "bid",
           args: [tick, encrypted.encryptedValues[0], encrypted.inputProof],
           chainId: BSC_TESTNET_CHAIN_ID,
-          gas: 2_500_000n,
+          gas: 3_000_000n,
         });
         await waitForTransactionReceipt(wagmiConfig, { hash });
         notify(`Sealed bid placed at ${formatUsd(price)} — your quantity stays encrypted.`);
@@ -812,6 +847,10 @@ export function useVeil(selectedLaunch: Address | null) {
 
   const closeLaunch = useCallback(async () => {
     if (!selectedLaunch || !launch) return;
+    if (!address) {
+      setError("Connect a wallet first.");
+      return;
+    }
     if (wrongNetwork) {
       await switchNetwork();
       return;
@@ -838,10 +877,14 @@ export function useVeil(selectedLaunch: Address | null) {
     } finally {
       setPending(null);
     }
-  }, [bump, launch, notify, now, reportError, selectedLaunch, switchNetwork, wrongNetwork]);
+  }, [address, bump, launch, notify, now, reportError, selectedLaunch, switchNetwork, wrongNetwork]);
 
   const revealAndSettle = useCallback(async () => {
     if (!selectedLaunch || !launch) return;
+    if (!address) {
+      setError("Connect a wallet first.");
+      return;
+    }
     if (wrongNetwork) {
       await switchNetwork();
       return;
@@ -886,11 +929,15 @@ export function useVeil(selectedLaunch: Address | null) {
     } finally {
       setPending(null);
     }
-  }, [bump, launch, notify, reportError, sdk, selectedLaunch, switchNetwork, wrongNetwork]);
+  }, [address, bump, launch, notify, reportError, sdk, selectedLaunch, switchNetwork, wrongNetwork]);
 
   const claimBid = useCallback(
     async (bidId: bigint) => {
       if (!selectedLaunch) return;
+      if (!address) {
+        setError("Connect a wallet first.");
+        return;
+      }
       if (wrongNetwork) {
         await switchNetwork();
         return;
@@ -915,11 +962,15 @@ export function useVeil(selectedLaunch: Address | null) {
         setPending(null);
       }
     },
-    [bump, notify, reportError, selectedLaunch, switchNetwork, wrongNetwork],
+    [address, bump, notify, reportError, selectedLaunch, switchNetwork, wrongNetwork],
   );
 
   const withdrawUnsold = useCallback(async () => {
     if (!selectedLaunch) return;
+    if (!address) {
+      setError("Connect a wallet first.");
+      return;
+    }
     if (wrongNetwork) {
       await switchNetwork();
       return;
@@ -942,7 +993,7 @@ export function useVeil(selectedLaunch: Address | null) {
     } finally {
       setPending(null);
     }
-  }, [bump, notify, reportError, selectedLaunch, switchNetwork, wrongNetwork]);
+  }, [address, bump, notify, reportError, selectedLaunch, switchNetwork, wrongNetwork]);
 
   const createLaunch = useCallback(
     async (input: CreateLaunchInput): Promise<Address | null> => {

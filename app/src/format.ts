@@ -93,6 +93,13 @@ export function formatError(error: unknown): string {
       const match = /VEIL:\s*[A-Za-z ]+/.exec(message);
       if (match) return `Contract check failed: ${match[0]}.`;
     }
+    if (
+      lower.includes("returned no data") ||
+      lower.includes("is not a contract") ||
+      lower.includes("contractfunctionexecutionerror")
+    ) {
+      return "No VeilLaunch contract found at this address on BNB Smart Chain testnet.";
+    }
     if (message.length > 260) return `${message.slice(0, 260)}…`;
     return message;
   }

@@ -9,8 +9,8 @@ Everything needed to submit VEIL to the Zama Developer Program Season 6 (BNB Pri
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Live app                                      | https://veil-bnb.vercel.app                                                                                                          |
 | GitHub                                        | https://github.com/bolajiev/veil                                                                                                     |
-| VeilRegistry (BSC testnet 97)                 | `0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5`                                                                                         |
-| Veil Anchor (closed demo launch)              | `0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99` · [app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) |
+| VeilRegistry (BSC testnet 97)                 | `0x81c2BB680d1BAB110a70788f2Ac60fA95b913ba9`                                                                                         |
+| Veil Anchor (settled demo launch)             | `0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99` · [app](https://veil-bnb.vercel.app/?launch=0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99) |
 | Veil Genesis (live demo launch)               | `0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0` · [app](https://veil-bnb.vercel.app/?launch=0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0) |
 | Demo video (≤ 3 min, real person, real voice) | _add YouTube/Loom URL_                                                                                                               |
 | X thread / article                            | _add URL_                                                                                                                            |
@@ -159,7 +159,7 @@ viem, `@zama-fhe/sdk` 3.10, `@zama-fhe/react-sdk` 3.10, React 19, Vite, TypeScri
 
 **Contract addresses (BSC testnet 97):**
 
-- VeilRegistry: `0x707Bb0eD6917ED74226B1476eE0abca6d14F63b5`
+- VeilRegistry: `0x81c2BB680d1BAB110a70788f2Ac60fA95b913ba9`
 - Veil Anchor (completed): launch `0xE85b5fC78fA605932DDE3fF41e6c1174C8FC1E99`, token `0x0Bb9CDa1Aff5578d4F84daa169D12a8A700C9aF0`
 - Veil Genesis (live): launch `0x1CC3e5238Cd71D6C7Cf93E916C26Cab89aeaf3f0`, token `0x2C66260839124436AA3D77AfF279B114026b9593`
 - Quote asset: cUSDCMock `0xbD875FBC6048461f703691793049Da082CeF9e78`
@@ -174,11 +174,18 @@ viem, `@zama-fhe/sdk` 3.10, `@zama-fhe/react-sdk` 3.10, React 19, Vite, TypeScri
 
 ## 5. Testing evidence
 
-- `npm test` — 7 FHEVM end-to-end tests in `test/Veil.ts`: uniform clearing + private settlement, full refunds
-  on failed auction, encrypted dropping of over-balance and over-supply bids, pro-rata marginal allocation,
-  pre-close/third-party decryption denial + bid privacy, issuer-only registry registration.
+- `npm test` — 11 FHEVM end-to-end tests: 7 lifecycle/privacy tests in `test/Veil.ts` (uniform clearing +
+  private settlement, full refunds on failed auction, encrypted dropping of over-balance and over-supply bids,
+  pro-rata marginal allocation, pre-close/third-party decryption denial + bid privacy, issuer-only registry
+  registration) and 4 overflow regression tests in `test/OverflowPoC.ts` (reported wrapped-escrow PoC
+  neutralized, large valid raise via 128-bit intermediates, tier-demand overflow bid dropped, over-range max
+  raise rejected).
 - Live BSC testnet transactions:
-  - Registry deploy: `0xfee68962eb9b6c4693e72959a93a632b5a53e9756532184e95ec95587a590c44`
+  - Active VeilRegistry deploy: `0x0f287c1836415413bea5d6b42e40c9489aa79f9a6c9cffd92aa204afb52a0135`
+  - Genesis registration: `0x3ff6b87a2eedff1a444b1008159e800b090101044c177335601238f27988368e`
+  - Anchor registration: `0x5a3e02c9216bca7998cd0e92eb61ac6ade8699c9a8b118d104cd4023e183e9ca`
+  - Legacy registry deploy (archived, replaced to clear abandoned test launches):
+    `0xfee68962eb9b6c4693e72959a93a632b5a53e9756532184e95ec95587a590c44`
   - Veil Genesis deploy: `0x8308c544c730ad63eed3821c8cce30c4472d00473221f63385a630dae8609982`
   - Veil Genesis sealed bids (6 CLI + 1 browser UI bid): `0x9e2ccbae…`, `0x380d1eb3…`, `0xc5d47378…`,
     `0xd21242e6…`, `0x556e44a0…`, `0x1eae754b…`, UI bid `0xe2338a0c9a23f6c25b93e7bee1dec6fbab4807636a1792053f893756ce43bf4b`
@@ -186,7 +193,13 @@ viem, `@zama-fhe/sdk` 3.10, `@zama-fhe/react-sdk` 3.10, React 19, Vite, TypeScri
   - Veil Anchor sealed bids 0–5: `0x8fbee900…`, `0x29b17649…`, `0x4b569144…`, `0xf75563ac…`,
     `0x536c0629…`, `0x44e1ec44…`
   - Veil Anchor close: `0x3fa89b2e27de1385abc84c584bc7bcedf38809e90b0bbd3cbcbd613c9a54b583`
-  - Veil Anchor settle / claims / unsold withdrawal: queued behind the Zama BNB testnet decryption incident
-    (status.zama.org, 24–25 Dec 2026). A local watcher (`tmp/finish-anchor.mjs`) polls the relayer and will
-    write the settle/claim/withdraw hashes to `tmp/finish-anchor-result.json`; alternatively click **Reveal demand &
-    settle** on the launch page once decryption is healthy.
+  - Veil Anchor settle: `0x8be13183dbd0789db7d18029cf7d567ab9773d578d94cf55861ba65e881e848b`
+    (clearing tick 1, $0.10, 480,000 / 600,000 filled at the marginal tier)
+  - Veil Anchor claims (bids 0–5): `0x44febd6a93c4abaacd7b4afffc1ca7c06d07f3d4c6ddec8ae2420716b85bd05a`,
+    `0xee5da248918f1649589698fefd08660ad881b303915011023fefc254db1c9eb9`,
+    `0xe526828d8ed45c2f6e5b4c13abdd9614cf00509f7a35e12445238e21f2167629`,
+    `0x94a5a82abeaad9265de005fbf3f0680164c37bd029f0ca37e6a1d6b69e0dfda7`,
+    `0x9272ca99c6ab10c651389076072a5e73ea1493d994e00a5017b9a052bbd23d8f`,
+    `0x8914d235f0c81598708f9138fd0ed7523658e1e3492a046cfe25c04dd22b5a6c`
+  - Veil Anchor unsold withdrawal: `0x5ec23b6cba2e604cccaf421f710d71648508a726f8027189eb7dd4f1e9c71fbd`
+  - Browser UI bid on Veil Genesis (faucet → permit → setOperator → encrypted bid): `0xe2338a0c9a23f6c25b93e7bee1dec6fbab4807636a1792053f893756ce43bf4b`

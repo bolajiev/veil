@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Address } from "viem";
 import { explorerAddress } from "./config";
 import { DemandChart } from "./DemandChart";
@@ -74,6 +74,7 @@ export function LaunchDetail({
   const { launch, bids, privateClear, demand, now, address, isConnected, wrongNetwork } = api;
   const [selectedTick, setSelectedTick] = useState(0);
   const [qtyInput, setQtyInput] = useState("");
+  const tierRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     setSelectedTick(0);
@@ -158,6 +159,46 @@ export function LaunchDetail({
     void api.placeBid(selectedTick, parsedQty);
   };
 
+  const handleTierKeyDown = (event: KeyboardEvent<HTMLButtonElement>, tickIndex: number) => {
+    const order = Array.from({ length: launch.tickCount }, (_, i) => launch.tickCount - 1 - i);
+    if (order.length === 0) return;
+    const currentPos = order.indexOf(tickIndex);
+    let nextPos: number | null = null;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") nextPos = (currentPos + 1) % order.length;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") nextPos = (currentPos - 1 + order.length) % order.length;
+    else if (event.key === "Home") nextPos = 0;
+    else if (event.key === "End") nextPos = order.length - 1;
+    if (nextPos === null) return;
+    event.preventDefault();
+    const nextTick = order[nextPos];
+    setSelectedTick(nextTick);
+    tierRefs.current[nextTick]?.focus();
+  };
+
+  const handleCloseClick = () => {
+    if (!isConnected) {
+      void api.connect();
+      return;
+    }
+    if (wrongNetwork) {
+      void api.switchNetwork();
+      return;
+    }
+    void api.closeLaunch();
+  };
+
+  const handleSettleClick = () => {
+    if (!isConnected) {
+      void api.connect();
+      return;
+    }
+    if (wrongNetwork) {
+      void api.switchNetwork();
+      return;
+    }
+    void api.revealAndSettle();
+  };
+
   return (
     <div className="detail-wrap">
       <div className="detail-topline">
@@ -177,7 +218,7 @@ export function LaunchDetail({
         </div>
       </div>
 
-      <header className="launch-header">
+      <div className="launch-header">
         <div className="launch-title-block">
           <div className="eyebrow-row">
             <span className="panel-kicker">Confidential launch</span>
@@ -229,7 +270,7 @@ export function LaunchDetail({
             </span>
           </div>
         </div>
-      </header>
+      </div>
 
       <div className="detail-grid">
         <aside className="ticket-column">
@@ -302,10 +343,15 @@ export function LaunchDetail({
                     .map(({ price, index }) => (
                       <button
                         key={index}
+                        ref={(element) => {
+                          tierRefs.current[index] = element;
+                        }}
                         role="radio"
                         aria-checked={selectedTick === index}
+                        tabIndex={selectedTick === index ? 0 : -1}
                         className={`tier-row ${selectedTick === index ? "selected" : ""}`}
                         onClick={() => setSelectedTick(index)}
+                        onKeyDown={(event) => handleTierKeyDown(event, index)}
                         disabled={Boolean(pending)}
                       >
                         <span className="tier-id mono">t{String(index).padStart(2, "0")}</span>
@@ -539,13 +585,17 @@ export function LaunchDetail({
                 </p>
                 <button
                   className="btn accent wide-ish"
-                  onClick={() => void api.closeLaunch()}
-                  disabled={Boolean(pending) || wrongNetwork}
+                  onClick={handleCloseClick}
+                  disabled={Boolean(pending)}
                 >
                   {pending ? (
                     <>
                       <Spinner /> {pending}
                     </>
+                  ) : !isConnected ? (
+                    "Connect wallet to close"
+                  ) : wrongNetwork ? (
+                    "Switch to BNB Chain testnet"
                   ) : (
                     <>
                       Close sale & publish demand handles <ArrowIcon />
@@ -567,13 +617,17 @@ export function LaunchDetail({
                 </p>
                 <button
                   className="btn accent wide-ish"
-                  onClick={() => void api.revealAndSettle()}
-                  disabled={Boolean(pending) || wrongNetwork}
+                  onClick={handleSettleClick}
+                  disabled={Boolean(pending)}
                 >
                   {pending ? (
                     <>
                       <Spinner /> {pending}
                     </>
+                  ) : !isConnected ? (
+                    "Connect wallet to settle"
+                  ) : wrongNetwork ? (
+                    "Switch to BNB Chain testnet"
                   ) : (
                     <>
                       Reveal demand & settle clearing price <ArrowIcon />
@@ -608,36 +662,40 @@ export function LaunchDetail({
                   </div>
                 </div>
 
-                {isIssuer ? (
+                {launch.unsoldWithdrawn ? (
+                  <p className="hint">
+                    {isIssuer
+                      ? "Unsold tokens have been withdrawn to your wallet."
+                      : "Unsold tokens have been withdrawn to the issuer."}
+                  </p>
+                ) : isIssuer ? (
                   <div className="issuer-row">
-                    {!launch.unsoldWithdrawn ? (
-                      launch.unclaimedBids === 0n ? (
-                        <button
-                          className="btn primary"
-                          onClick={() => void api.withdrawUnsold()}
-                          disabled={Boolean(pending) || wrongNetwork}
-                        >
-                          {pending ? (
-                            <>
-                              <Spinner /> {pending}
-                            </>
-                          ) : (
-                            "Withdraw unsold tokens confidentially"
-                          )}
-                        </button>
-                      ) : (
-                        <span className="hint">
-                          As issuer you can withdraw unsold tokens once every bid has claimed (
-                          {launch.unclaimedBids.toString()} remaining).
-                        </span>
-                      )
+                    {launch.unclaimedBids === 0n ? (
+                      <button
+                        className="btn primary"
+                        onClick={() => void api.withdrawUnsold()}
+                        disabled={Boolean(pending) || wrongNetwork}
+                      >
+                        {pending ? (
+                          <>
+                            <Spinner /> {pending}
+                          </>
+                        ) : (
+                          "Withdraw unsold tokens confidentially"
+                        )}
+                      </button>
                     ) : (
-                      <span className="hint">Unsold tokens have been withdrawn to the issuer.</span>
+                      <span className="hint">
+                        As issuer you can withdraw unsold tokens once every bid has claimed (
+                        {launch.unclaimedBids.toString()} remaining).
+                      </span>
                     )}
                   </div>
                 ) : (
                   <p className="muted small-copy">
-                    The issuer may withdraw unsold tokens only after every bid has claimed.
+                    {launch.unclaimedBids === 0n
+                      ? "All bids have claimed. The issuer can now withdraw unsold tokens."
+                      : "The issuer may withdraw unsold tokens only after every bid has claimed."}
                   </p>
                 )}
               </div>

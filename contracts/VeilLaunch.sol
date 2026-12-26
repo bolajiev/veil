@@ -81,6 +81,9 @@ contract VeilLaunch is ZamaMultiChainConfig {
             require(ticks_[i] > maxPrice, "VEIL: prices");
             maxPrice = ticks_[i];
         }
+        // Escrow and charge are computed in euint128 before narrowing to euint64. This bound guarantees
+        // the narrowed quotient fits in uint64 while the uint128 intermediate cannot overflow
+        // (supply * maxPrice <= (2^64 - 1) * 1e6 < 2^84).
         require(uint256(supply_) * uint256(maxPrice) / UNIT <= type(uint64).max, "VEIL: overflow");
 
         quote = quote_;
@@ -114,10 +117,7 @@ contract VeilLaunch is ZamaMultiChainConfig {
         require(tick < tickCount, "VEIL: tick");
 
         euint64 qty = FHE.fromExternal(encryptedQty, inputProof);
-
-        // Reject quantities larger than the entire sale without revealing the quantity.
-        ebool sane = FHE.le(qty, supply);
-        euint64 bounded = FHE.select(sane, qty, FHE.asEuint64(0));
+        euint64 bounded = _safeQuantity(qty, tick);
 
         (euint64 countedQty, euint64 escrow) = _collectEscrow(bounded, tickPrices[tick]);
 
@@ -144,13 +144,26 @@ contract VeilLaunch is ZamaMultiChainConfig {
         emit BidPlaced(bidId, msg.sender, tick);
     }
 
+    /// @notice Clamp an encrypted quantity to the supply and drop it if it would overflow the tier's
+    ///         encrypted uint64 demand bucket. Overflow is detected homomorphically via the wrapped sum.
+    function _safeQuantity(euint64 qty, uint8 tick) internal returns (euint64 bounded) {
+        ebool sane = FHE.le(qty, supply);
+        bounded = FHE.select(sane, qty, FHE.asEuint64(0));
+        euint64 next = FHE.add(_demand[tick], bounded);
+        ebool overflow = FHE.lt(next, _demand[tick]);
+        bounded = FHE.select(overflow, FHE.asEuint64(0), bounded);
+    }
+
     /// @notice Pull encrypted cUSDC escrow and drop the bid homomorphically if the transfer fails or costs 0.
     /// @dev ERC-7984 tokens return the encrypted amount actually moved (0 on insufficient balance).
+    ///      The product is computed in euint128 so it cannot wrap before division; the quotient is bounded
+    ///      to fit uint64 by the constructor check.
     function _collectEscrow(
         euint64 bounded,
         uint64 tickPrice
     ) internal returns (euint64 countedQty, euint64 escrow) {
-        euint64 cost = FHE.div(FHE.mul(bounded, tickPrice), UNIT);
+        euint128 product = FHE.mul(FHE.asEuint128(bounded), uint128(tickPrice));
+        euint64 cost = FHE.asEuint64(FHE.div(product, uint128(UNIT)));
         FHE.allowTransient(cost, quote);
         euint64 transferred = IConfidentialERC20(quote).confidentialTransferFrom(msg.sender, address(this), cost);
         ebool paid = FHE.gt(transferred, 0);
@@ -207,11 +220,12 @@ contract VeilLaunch is ZamaMultiChainConfig {
 
         // Walk from the highest tier down. The first tier where cumulative demand reaches supply
         // is the uniform clearing price.
-        uint64 cumulative = 0;
+        // Sums are accumulated in uint256 so the plaintext curve walk cannot overflow across tiers.
+        uint256 cumulative = 0;
         uint8 found = uint8(n);
         for (uint256 k = n; k > 0; k--) {
-            cumulative += values[k - 1];
-            if (cumulative >= supply) {
+            cumulative += uint256(values[k - 1]);
+            if (cumulative >= uint256(supply)) {
                 found = uint8(k - 1);
                 break;
             }
@@ -223,15 +237,15 @@ contract VeilLaunch is ZamaMultiChainConfig {
             remainingAtClearing = 0;
             demandAtClearing = 0;
         } else {
-            uint64 above = 0;
+            uint256 above = 0;
             for (uint256 k = uint256(found) + 1; k < n; k++) {
-                above += values[k];
+                above += uint256(values[k]);
             }
-            require(above < supply, "VEIL: curve");
+            require(above < uint256(supply), "VEIL: curve");
 
             clearingTick = found;
             clearingPrice = tickPrices[found];
-            remainingAtClearing = supply - above;
+            remainingAtClearing = uint64(uint256(supply) - above);
             demandAtClearing = values[found];
         }
 
@@ -265,7 +279,10 @@ contract VeilLaunch is ZamaMultiChainConfig {
             alloc = FHE.asEuint64(FHE.div(numerator, denominator));
         }
 
-        euint64 charge = FHE.div(FHE.mul(alloc, clearingPrice), UNIT);
+        // 128-bit intermediate avoids uint64 wrap before division; the quotient is bounded by the
+        // constructor check (alloc <= supply, clearingPrice <= maxPrice), and escrow >= charge.
+        euint128 chargeProduct = FHE.mul(FHE.asEuint128(alloc), uint128(clearingPrice));
+        euint64 charge = FHE.asEuint64(FHE.div(chargeProduct, uint128(UNIT)));
         euint64 refund = FHE.sub(b.escrow, charge);
 
         if (sold && b.tick >= clearingTick) {

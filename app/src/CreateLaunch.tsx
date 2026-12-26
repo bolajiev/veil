@@ -54,6 +54,8 @@ function validate(
   const supply = parseUnits6(supplyInput);
   if (supply === null || supply <= 0n) {
     errors.push("Supply must be a positive token amount (up to 6 decimals).");
+  } else if (supply > UINT64_MAX) {
+    errors.push("Supply is too large for the encrypted uint64 range.");
   }
 
   const startTime = parseLocalDate(startInput);
@@ -74,6 +76,8 @@ function validate(
   ticks.forEach((tick, index) => {
     if (tick === null || tick <= 0n) {
       errors.push(`Tier ${index + 1} needs a positive USD price.`);
+    } else if (tick > UINT64_MAX) {
+      errors.push(`Tier ${index + 1} price is too large for the encrypted uint64 range.`);
     } else if (index > 0 && ticks[index - 1] !== null && tick <= (ticks[index - 1] ?? 0n)) {
       errors.push("Tier prices must be strictly increasing from lowest to highest.");
     }
@@ -81,8 +85,8 @@ function validate(
 
   const maxTick = ticks.reduce<bigint>((max, tick) => (tick !== null && tick > max ? tick : max), 0n);
   const maxRaise = supply !== null && maxTick > 0n ? (supply * maxTick) / UNIT : null;
-  if (supply !== null && maxTick > 0n && (supply * maxTick) / UNIT > UINT64_MAX) {
-    errors.push("Supply × highest price exceeds the encrypted uint64 range. Lower supply or price.");
+  if (supply !== null && maxTick > 0n && supply <= UINT64_MAX && maxTick <= UINT64_MAX && (supply * maxTick) / UNIT > UINT64_MAX) {
+    errors.push("Max raise (supply × highest price) exceeds the encrypted uint64 escrow range. Lower supply or price.");
   }
 
   const uniqueErrors = Array.from(new Set(errors));
@@ -137,6 +141,7 @@ export function CreateLaunch({
   );
   const [tickInputs, setTickInputs] = useState<string[]>(["0.05", "0.10", "0.20"]);
   const [submitting, setSubmitting] = useState(false);
+  const [hasEdited, setHasEdited] = useState(false);
 
   const validation = useMemo(
     () => validate(name, symbol, supplyInput, startInput, endInput, tickInputs),
@@ -148,14 +153,17 @@ export function CreateLaunch({
   const nowLocal = formatDateLocalInput(new Date());
 
   const updateTick = (index: number, value: string) => {
+    setHasEdited(true);
     setTickInputs((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
   };
 
   const removeTick = (index: number) => {
+    setHasEdited(true);
     setTickInputs((current) => current.filter((_, itemIndex) => itemIndex !== index));
   };
 
   const addTick = () => {
+    setHasEdited(true);
     setTickInputs((current) => {
       if (current.length >= 16) return current;
       const last = parseUnits6(current[current.length - 1] ?? "");
@@ -166,6 +174,7 @@ export function CreateLaunch({
   };
 
   const submit = async () => {
+    setHasEdited(true);
     if (!params) return;
     if (!api.isConnected) {
       await api.connect();
@@ -199,7 +208,7 @@ export function CreateLaunch({
         ← All launches
       </button>
 
-      <header className="page-head">
+      <div className="page-head">
         <span className="panel-kicker">Issuer desk</span>
         <h1 className="page-title">
           Open a <em>sealed-bid</em> launch.
@@ -209,7 +218,7 @@ export function CreateLaunch({
           ladder and supply are fixed at deployment; bidders commit encrypted quantities and cUSDC escrow
           until the window closes.
         </p>
-      </header>
+      </div>
 
       <div className="create-grid">
         <form
@@ -234,7 +243,10 @@ export function CreateLaunch({
                 type="text"
                 placeholder="Vessel"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setHasEdited(true);
+                  setName(event.target.value);
+                }}
                 disabled={busy}
                 maxLength={48}
               />
@@ -245,7 +257,10 @@ export function CreateLaunch({
                 type="text"
                 placeholder="VSL"
                 value={symbol}
-                onChange={(event) => setSymbol(event.target.value.toUpperCase())}
+                onChange={(event) => {
+                  setHasEdited(true);
+                  setSymbol(event.target.value.toUpperCase());
+                }}
                 disabled={busy}
                 maxLength={10}
               />
@@ -259,7 +274,10 @@ export function CreateLaunch({
                 type="text"
                 inputMode="decimal"
                 value={supplyInput}
-                onChange={(event) => setSupplyInput(event.target.value)}
+                onChange={(event) => {
+                  setHasEdited(true);
+                  setSupplyInput(event.target.value);
+                }}
                 disabled={busy}
               />
               <span className="input-suffix mono">{normalized.symbol || "TOKEN"}</span>
@@ -280,7 +298,10 @@ export function CreateLaunch({
                 type="datetime-local"
                 value={startInput}
                 min={nowLocal}
-                onChange={(event) => setStartInput(event.target.value)}
+                onChange={(event) => {
+                  setHasEdited(true);
+                  setStartInput(event.target.value);
+                }}
                 disabled={busy}
               />
             </label>
@@ -290,7 +311,10 @@ export function CreateLaunch({
                 type="datetime-local"
                 value={endInput}
                 min={startInput || nowLocal}
-                onChange={(event) => setEndInput(event.target.value)}
+                onChange={(event) => {
+                  setHasEdited(true);
+                  setEndInput(event.target.value);
+                }}
                 disabled={busy}
               />
             </label>
@@ -324,6 +348,7 @@ export function CreateLaunch({
                   <input
                     type="text"
                     inputMode="decimal"
+                    aria-label={`Tier ${index + 1} price in USD per token`}
                     placeholder="0.10"
                     value={input}
                     onChange={(event) => updateTick(index, event.target.value)}
@@ -348,7 +373,7 @@ export function CreateLaunch({
             tier where cumulative demand reaches supply.
           </p>
 
-          {errors.length > 0 && (
+          {hasEdited && errors.length > 0 && (
             <div className="validation-box" role="alert">
               <span className="stamp small muted-stamp">Check inputs</span>
               <ul>
@@ -379,7 +404,7 @@ export function CreateLaunch({
           <button
             type="submit"
             className="btn primary wide deploy-btn"
-            disabled={busy || !api.configured || (api.isConnected && !api.wrongNetwork && !params)}
+            disabled={busy || !api.configured}
           >
             {busy ? (
               <>
